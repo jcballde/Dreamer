@@ -26,3 +26,4 @@
 - 引擎顯示「章結束」時，提交並推送 `saves/<存檔名>/`。
 - 引擎顯示「可以用 expand 加寫」時，讀 `docs/expand.md`，依玩家走向加寫下一章。沒有這行提示就是完整劇本，不可加寫。
 - 改程式或題材包後執行 `python3 -m engine check <題材>` 與 `python3 -m unittest`。`engine/` 不可出現題材專有內容。新增題材見 `README.md`。
+- 改動 `engine/` 或 `genres/` 後，網頁版要重新打包更新，見 `README.md`「手機與電腦共用的網頁版」。

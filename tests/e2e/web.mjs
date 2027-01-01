@@ -1,0 +1,117 @@
+// 瀏覽器版端對端測試：兩台裝置共用一個模擬雲端。
+// 用法：npm pack pyodide@314.0.8 解開後，node tests/e2e/web.mjs <pyodide 資料夾> [截圖資料夾]
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import assert from "node:assert";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const [pyodide, shots] = process.argv.slice(2);
+const html = readFileSync(new URL("../../dist/index.html", import.meta.url), "utf8");
+const store = new Map(), leases = new Map(), pages = [], errors = [], prompts = [];
+let failWrites = false, askMode = "ok";
+
+const mock = () => {
+  const subs = [], body = v => ({ exists: v !== undefined && v !== null, data: () => v ?? undefined, metadata: { fromCache: false } });
+  const list = async path => { const rows = await window.__db("list", path); return { docs: rows.map(([id, v]) => ({ id, ...body(v) })), metadata: { fromCache: false } }; };
+  const doc = path => ({
+    get: async () => body(await window.__db("get", path)),
+    set: async v => { if (await window.__db("set", path, v) === "fail") throw { code: "unavailable" }; },
+    delete: () => window.__db("delete", path),
+    acquire: async o => ({ acquired: await window.__db("acquire", path, o) }),
+    collection: p => collection(path + "/" + p) });
+  const collection = path => ({ doc: id => doc(path + "/" + id),
+    onSnapshot(next) { const go = async () => next(await list(path)); subs.push(go); go(); } });
+  window.__changed = () => subs.forEach(f => f());
+  const ask = async (prompt, o) => { const t = await window.__ask(prompt); if (t.code) throw t; o?.onText?.({ text: t.text, delta: t.text }); return { text: t.text }; };
+  ask.json = async prompt => { const t = await window.__ask(prompt, true); if (t.code) throw t; return t; };
+  window.claude = { use: async n => ({ db: { collection }, user: { id: async () => "u1" }, sample: window.__noAsk ? null : ask })[n] ?? null };
+};
+const browser = await chromium.launch();
+async function device(options, init) {
+  const context = await browser.newContext(options);
+  await context.exposeFunction("__db", async (op, path, v) => {
+    if (op === "get") return store.get(path);
+    if (op === "list") return [...store].filter(([k]) => k.startsWith(path + "/") && !k.slice(path.length + 1).includes("/")).map(([k, x]) => [k.slice(path.length + 1), x]);
+    if (op === "acquire") { const l = leases.get(path); if (l && l.holder !== v.holder && l.until > Date.now()) return false; leases.set(path, { holder: v.holder, until: Date.now() + v.ttlMs }); return true; }
+    if (failWrites) return "fail";
+    op === "set" ? store.set(path, v) : store.delete(path);
+    setTimeout(() => pages.forEach(p => p.evaluate(() => window.__changed?.()).catch(() => {})), 20);
+  });
+  await context.exposeFunction("__ask", async (prompt, json) => {
+    prompts.push(prompt);
+    if (askMode !== "ok") return { code: askMode };
+    return json ? { action: "improv_talk" } : { text: `【Claude 敘事 ${prompts.length}】風雪拍打著窗櫺。` };
+  });
+  await context.route("https://game.test/", r => r.fulfill({ contentType: "text/html", body: html }));
+  await context.route("https://cdn.jsdelivr.net/pyodide/**", r => r.fulfill({
+    path: join(pyodide, new URL(r.request().url()).pathname.split("/").pop()), headers: { "access-control-allow-origin": "*" } }));
+  await context.addInitScript(mock);
+  if (init) await context.addInitScript(init);
+  const page = await context.newPage();
+  page.on("pageerror", e => errors.push(e.message));
+  pages.push(page);
+  await page.goto("https://game.test/");
+  await page.waitForSelector("#start:not([disabled])", { timeout: 60000 });
+  return page;
+}
+const progress = p => p.textContent("#progress");
+const moved = (p, old) => p.waitForFunction(t => document.getElementById("progress").textContent !== t, old);
+const idle = p => p.waitForFunction(() => document.getElementById("ai").textContent === "" && !document.querySelector("#options button:disabled"));
+const pick = async (p, n) => { const t = await progress(p); await p.click(`#options button >> nth=${n}`); await moved(p, t); };
+
+const pc = await device({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 });
+const phone = await device({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, colorScheme: "dark", isMobile: true, hasTouch: true });
+if (shots) await pc.screenshot({ path: join(shots, "web-home.png") });
+await pc.selectOption("#genre", "wuxia"); await pc.fill("#name", "阿寒"); await pc.click("#start");
+await pc.waitForSelector("#options button");
+await pick(pc, 0); await idle(pc);
+assert.match(await pc.textContent("#story"), /Claude 敘事/);
+
+// 手機接續同一份進度，敘事也同步
+await phone.click("#saves button"); await phone.waitForSelector("#options button");
+assert.equal(await progress(phone), await progress(pc));
+assert.match(await phone.textContent("#story"), /Claude 敘事/);
+
+// 電腦剛行動過，仍佔用中：手機會被擋下且回合不變
+const before = await progress(phone);
+await phone.click("#options button >> nth=0");
+await phone.waitForFunction(() => document.getElementById("error").textContent.includes("另一台裝置"));
+assert.equal(await progress(phone), before);
+leases.clear();
+// 自由輸入經 Claude 對應；電腦畫面自動跟上
+await phone.fill("#text", "大聲唱歌安撫大家"); await phone.click("#free button"); await moved(phone, before); await idle(phone);
+assert.match(await phone.textContent("#story"), /即興：言語周旋/);
+await moved(pc, before); assert.equal(await progress(pc), await progress(phone));
+if (shots) { await pc.waitForTimeout(400); await pc.screenshot({ path: join(shots, "web-pc.png") }); await phone.screenshot({ path: join(shots, "web-phone.png") }); }
+leases.clear();
+
+// 寫入失敗：畫面與進度都停在原處
+failWrites = true; const t3 = await progress(pc);
+await pc.click("#options button >> nth=0");
+await pc.waitForFunction(() => document.getElementById("error").textContent.includes("沒有存進去"));
+assert.equal(await progress(pc), t3); failWrites = false;
+// 用量用完：遊戲照常，只顯示簡短版
+askMode = "rate_limited"; await pick(pc, 1);
+await pc.waitForFunction(() => document.getElementById("ai").textContent.includes("用量"));
+askMode = "not_granted"; await pick(pc, 1);
+await pc.waitForFunction(() => document.getElementById("ai").textContent.includes("不能使用"));
+askMode = "ok";
+// 玩到結局
+while (!(await progress(pc)).includes("最後決定")) await pick(pc, 0);
+await pc.click("#accuse button >> nth=0"); await pc.click("#ask-no"); assert.match(await progress(pc), /最後決定/);
+await pc.click("#accuse button >> nth=0"); await pc.click("#ask-yes");
+await pc.waitForFunction(() => document.getElementById("progress").textContent === "已結束");
+assert.match(await pc.textContent("#story"), /真相/);
+// 刪除會同步
+await pc.click("#back"); await pc.click("#saves button >> text=刪除"); await pc.click("#ask-yes");
+await pc.waitForFunction(() => document.getElementById("saves-box").hidden);
+assert.equal(store.size, 0);
+assert(!prompts.some(p => p.includes("下手的是")), "提示詞洩漏真相");
+// 沒有 Claude 敘事的環境（手機 App）仍可玩
+const app = await device({ viewport: { width: 390, height: 800 } }, () => { window.__noAsk = true; });
+assert.match(await app.textContent("#home-ai"), /手機瀏覽器/);
+await app.click("#start"); await app.waitForSelector("#options button"); await pick(app, 0);
+assert.equal(await app.evaluate(() => document.documentElement.scrollWidth), 390);
+assert.deepEqual(errors, []);
+console.log("端對端測試通過");
+await browser.close();

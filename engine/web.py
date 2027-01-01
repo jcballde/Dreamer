@@ -5,114 +5,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import GameError, genre as genres, rules, state as st, turns
-from .storage import Save, names
+from . import GameError, api
+from .storage import Save
 
 PAGE = Path(__file__).with_name("ui.html")
 _lock = threading.Lock()
 
 
-def _history(save, genre) -> list[dict]:
-    """把回合紀錄轉成畫面上的段落。只含已公開的內容。"""
-    out = []
-    for e in save.log:
-        if e["type"] == "chapter":
-            c = genre.chapters[e["chapter"] - 1]
-            out.append({"type": "chapter", "title": f"第 {e['chapter']} 章　{c['title']}", "text": c["intro"],
-                        "changes": e["changes"]})
-        elif e["type"] == "turn":
-            out.append({"type": "turn", "title": e["action"], "input": e["input"], "label": e["label"],
-                        "result": e["result"], "detail": e["detail"], "text": e["text"],
-                        "changes": e["changes"], "event": e["event"],
-                        "event_changes": e["event_changes"]})
-        elif e["type"] == "use":
-            out.append({"type": "use", "title": f"使用{e['item']}", "text": "", "changes": e["changes"]})
-    return out
-
-
-def view(save) -> dict:
-    """畫面需要的全部資料。這裡不可放入 save.sealed 的任何內容。"""
-    g, s = save.genre, save.state
-    return {
-        "save": save.name, "seq": s["seq"], "title": g.meta["name"], "opening": g.meta["opening"],
-        "player": s["player"], "phase": s["phase"], "turn": s["turn"], "total": g.total_turns,
-        "location": g.locations[s["location"]], "labels": g.labels, "ending": s["ending"],
-        "stats": [{"name": d["name"], "value": s["stats"][k], "min": d["min"], "max": d["max"]}
-                  for k, d in g.stats.items()],
-        "items": [{"name": g.items[k]["name"], "desc": g.items[k]["desc"], "count": n,
-                   "usable": "use" in g.items[k]} for k, n in s["items"].items()],
-        "npcs": [{"name": n["name"], "desc": n["desc"], "trust": s["relations"][k]}
-                 for k, n in g.npcs.items()],
-        "clues": [{"name": g.clues[k]["name"], "text": t} for k, t in s["clues"].items()],
-        "facts": list(s["facts"].values()),
-        "options": [{"name": g.actions[k]["name"], "tag": rules.tag(g.actions[k], s, g).strip("（）")}
-                    for k in s["options"]],
-        "candidates": [c["name"] for c in g.candidates] if turns.can_guess(s, g) else [],
-        "history": _history(save, g),
-    }
-
-
-def home(_=None) -> dict:
-    packs = [genres.load(n) for n in genres.names()]
-    saves = []
-    for name in names():
-        try:
-            save = Save.load(name)
-            saves.append({"name": name, "title": save.genre.meta["name"], "player": save.state["player"],
-                          "turn": save.state["turn"], "total": save.genre.total_turns,
-                          "over": save.state["phase"] == "over"})
-        except GameError as e:
-            saves.append({"name": name, "error": str(e)})
-    return {"saves": saves, "genres": [
-        {"id": g.id, "name": g.meta["name"], "opening": g.meta["opening"], "turns": g.total_turns,
-         "story": "開放世界" if g.open else "完整劇本"} for g in packs]}
-
-
-def _text(body, key, limit=500) -> str:
-    value = body.get(key, "")
-    if not isinstance(value, str) or len(value) > limit:
-        raise GameError("輸入格式錯誤，或文字太長。")
-    return value.strip()
-
-
-def _current(body):
-    """載入存檔，並確認畫面不是舊的，避免重複送出或多個分頁互相覆蓋。"""
-    save = Save.load(_text(body, "save"))
-    if body.get("seq") != save.state["seq"]:
-        raise GameError("畫面已過期，已為你更新到最新進度。")
-    return save
-
-
-def post_new(body):
-    save, _ = turns.new_game(_text(body, "save"), genres.load(_text(body, "genre")),
-                             _text(body, "name", 20) or "無名")
-    return view(save)
-
-
-def post_act(body):
-    save = _current(body)
-    text = _text(body, "text")
-    action = turns.choose(save, save.genre, _text(body, "choice") or None, text, None)
-    turns.act(save, save.genre, action, text)
-    save.write()
-    return view(save)
-
-
-def post_use(body):
-    save = _current(body)
-    turns.use(save, save.genre, _text(body, "item"))
-    save.write()
-    return view(save)
-
-
-def post_guess(body):
-    save = _current(body)
-    turns.guess(save, save.genre, _text(body, "target"))
-    save.write()
-    return view(save)
-
-
-POSTS = {"/api/new": post_new, "/api/act": post_act, "/api/use": post_use, "/api/guess": post_guess}
+POSTS = {"/api/new": api.new, "/api/act": api.act, "/api/use": api.use, "/api/guess": api.guess}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -158,9 +58,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             self._send(200, PAGE.read_bytes(), "text/html")
         elif url.path == "/api/home":
-            self._run(home, None)
+            self._run(api.home, None)
         elif url.path == "/api/game":
-            self._run(lambda n: view(Save.load(n)), parse_qs(url.query).get("save", [""])[0])
+            self._run(lambda n: api.view(Save.load(n)), parse_qs(url.query).get("save", [""])[0])
         else:
             self._json(404, {"error": "找不到頁面。"})
 

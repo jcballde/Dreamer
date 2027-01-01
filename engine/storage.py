@@ -49,6 +49,8 @@ def names() -> list[str]:
 
 
 class Save:
+    FILES = ("state.json", "secret.sealed", "log.jsonl", "script.json", "summary.md")
+
     def __init__(self, name, state, sealed, sealed_sha, log, genre=None):
         self.name, self.state, self.sealed = name, state, sealed
         self._sealed_sha, self.log = sealed_sha, log
@@ -57,6 +59,10 @@ class Save:
     @property
     def dir(self) -> Path:
         return _path(self.name)
+
+    @staticmethod
+    def check_name(name: str):
+        _path(name)
 
     @classmethod
     def create(cls, name: str, state: dict, sealed: dict, genre) -> "Save":

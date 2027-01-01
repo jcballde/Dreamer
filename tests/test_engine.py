@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from engine import GameError, audit, dice, genre as genres, relations, rules, secrets, state as st, turns, web
+from engine import GameError, api, audit, browser, dice, genre as genres, relations, rules, secrets, state as st, turns, web
 from engine.__main__ import main
 from engine.storage import Save
 
@@ -333,6 +333,43 @@ class Web(Base):
         self.assertEqual(self.call("/api/game?save=../x")[0], 400)
         self.assertEqual(self.call("/api/home", Origin="http://evil.example")[0], 403)
         self.assertEqual(self.call("/api/home", Host="evil.example")[0], 403)
+
+
+class Browser(Base):
+    def run_cmd(self, command, **body):
+        return json.loads(browser.call(command, json.dumps(body)))
+
+    def test_game_round_trips_through_files_and_prompts_do_not_leak(self):
+        for name in genres.names():
+            g = genres.load(name)
+            out = self.run_cmd("new", genre=name, name="甲")
+            save = out["view"]["save"]
+            for n in range(20):
+                out = self.run_cmd("act", save=save, seq=out["view"]["seq"], choice="1", files=out["files"])
+                last = [h for h in out["view"]["history"] if h["type"] == "turn"][-1]
+                prompt = self.run_cmd("narrate", save=save, files=out["files"], id=last["id"], earlier=["前文"])["prompt"]
+                self.assertIn(last["text"], prompt)
+                hidden = [c["truth"] for c in g.candidates]
+                known = [c["text"] for c in out["view"]["clues"]]
+                hidden += [t for c in g.clues.values() for t in c["text"].values() if t not in known]
+                for text in hidden:
+                    self.assertNotIn(text, prompt + json.dumps(out["view"], ensure_ascii=False))
+                if n < 19:
+                    self.assertIn("即興", self.run_cmd("route", save=save, files=out["files"], text="唱歌")["prompt"])
+            size = len(json.dumps(out["files"], ensure_ascii=False).encode())
+            self.assertLess(size, 256 * 1024 / 2, "單一存檔須遠低於雲端文件上限")
+
+    def test_errors_and_tampering(self):
+        out = self.run_cmd("new", genre="wuxia", name="甲")
+        save, files = out["view"]["save"], out["files"]
+        self.assertIn("過期", self.run_cmd("act", save=save, seq=99, choice="1", files=files)["error"])
+        bad = files | {"state.json": files["state.json"].replace('"hp": 12', '"hp": 11')}
+        self.assertIn("校驗失敗", self.run_cmd("view", save=save, files=bad)["error"])
+        self.assertIn("error", self.run_cmd("view", save="../x", files=files))
+        self.assertIn("error", self.run_cmd("view", save=save, files={"../x": "1"}))
+        with self.assertRaises(GameError):
+            api.narration_prompt(Save.load(save) if (self.root / save / "state.json").exists() else
+                                 self.new()[0], 999, "", "", [])
 
 
 class Packs(unittest.TestCase):
