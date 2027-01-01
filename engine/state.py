@@ -16,7 +16,8 @@ def create(genre, player: str) -> dict:
 
 def chapter(state: dict, genre) -> int:
     """目前章數（從 1 起算）。"""
-    return min(state["turn"] // genre.meta["turns_per_chapter"] + 1, len(genre.chapters))
+    number = state["turn"] // genre.meta["turns_per_chapter"] + 1
+    return number if genre.endless else min(number, len(genre.chapters))
 
 
 def _signed(n: int) -> str:

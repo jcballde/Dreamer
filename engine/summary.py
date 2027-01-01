@@ -5,7 +5,7 @@ _RESULT = {"success": "成功", "fail": "失敗", "refuse": "遭拒"}
 
 def _chapter(genre, number: int, entries: list[dict]) -> list[str]:
     turns = [e for e in entries if e["type"] == "turn"]
-    lines = [f"## 第 {number} 章　{genre.chapters[number - 1]['title']}", "", "**經過**", ""]
+    lines = [f"## 第 {number} 章　{genre.chapter(number)['title']}", "", "**經過**", ""]
     for e in turns:
         said = f"（玩家：{e['input']}）" if e["input"] else ""
         lines.append(f"- 第 {e['turn']} 回合：{e['action']}，{_RESULT[e['result']]}{said}")

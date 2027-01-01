@@ -24,7 +24,7 @@ const mock = () => {
     delete: () => window.__db("delete", path),
     acquire: async o => ({ acquired: await window.__db("acquire", path, o) }),
     collection: p => collection(path + "/" + p) });
-  const collection = path => ({ doc: id => doc(path + "/" + id),
+  const collection = path => ({ get: () => list(path), doc: id => doc(path + "/" + id),
     onSnapshot(next) { const go = async () => next(await list(path)); subs.push(go); go(); } });
   window.__changed = () => subs.forEach(f => f());
   const ask = async (prompt, o) => { const t = await window.__ask(prompt); if (t.code) throw t; o?.onText?.({ text: t.text, delta: t.text }); return { text: t.text }; };
@@ -111,8 +111,9 @@ assert.match(await pc.textContent("#story"), /真相/);
 // 刪除會同步
 await pc.click("#back"); await pc.click("#saves button >> text=刪除"); await pc.click("#ask-yes");
 await pc.waitForFunction(() => document.getElementById("saves-box").hidden);
-assert.equal(store.size, 0);
+assert.deepEqual([...store.keys()], ["data/users/u1/settings"]);
 // 開放世界：沒有指認；章末請 Claude 續寫，第一份不合格會自動修正一次；可隨時收山
+const budget = () => store.get("data/users/u1/settings").used;
 const at = await phone.evaluate(() => (location.hash = "", document.getElementById("genre").options[0].value));
 assert.equal(at, "jianghu");
 await phone.waitForSelector("#start:visible"); await phone.selectOption("#genre", "jianghu"); await phone.click("#start");
@@ -120,11 +121,24 @@ await phone.waitForSelector("#options button");
 assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /臨江城/);
 for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
 if (shots) await phone.screenshot({ path: join(shots, "web-grow.png") });
+const spent = budget();
 await phone.click("#grow button");
 await phone.waitForFunction(() => document.getElementById("story").textContent.includes("故人來訪"));
-assert.equal(drafts, 2); assert.equal(await phone.textContent("#grow"), ""); assert.match(await phone.textContent("#story"), /Claude 敘事/);
+assert.equal(budget(), spent + 3); assert.equal(drafts, 2); assert.equal(await phone.textContent("#grow"), ""); assert.match(await phone.textContent("#story"), /Claude 敘事/);
 await idle(phone);
 for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
+// 每日次數用完：照常能玩、不再呼叫 Claude；另一台裝置看到同一份次數；隔天補滿
+await phone.click("#back"); await phone.selectOption("#limit", "10");
+await phone.waitForFunction(() => document.getElementById("limit-note").textContent.includes("今天已用"));
+store.get("data/users/u1/settings").used = 10;
+await pc.evaluate(() => window.__changed()); await phone.evaluate(() => window.__changed());
+await phone.click("#saves button"); await phone.waitForSelector("#options button");
+assert.match(await phone.textContent("#quota"), /用完/);
+const asked = prompts.length; await phone.fill("#text", "唱歌"); { const t = await progress(phone); await phone.click("#free button"); await moved(phone, t); }
+assert.equal(prompts.length, asked);
+if (shots) await phone.screenshot({ path: join(shots, "web-quota.png") });
+store.get("data/users/u1/settings").day = "2000-01-01"; await phone.evaluate(() => window.__changed());
+await pick(phone, 0); await idle(phone); assert.equal(prompts.length, asked + 1); assert.equal(budget(), 1);
 await phone.click("#accuse button"); await phone.click("#ask-yes");
 await phone.waitForFunction(() => document.getElementById("progress").textContent === "已結束");
 assert.doesNotMatch(await phone.textContent("#story"), /真相/);

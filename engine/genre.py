@@ -10,7 +10,7 @@ FILES = ("genre", "stats", "checks", "content", "secrets")
 EFFECTS = {"text", "stat", "item", "trust", "flag", "clue", "fact"}
 CONDITIONS = {"chapter_min", "chapter_max", "flags", "no_flags", "items", "clues", "facts",
               "min_stats", "max_stats", "min_clues", "guess", "here", "not_here"}
-ACTION_KEYS = {"id", "name", "kind", "npc", "each_npc", "at", "stat", "difficulty", "weight", "once",
+ACTION_KEYS = {"id", "name", "kind", "npc", "each_npc", "each_location", "at", "stat", "difficulty", "weight", "once",
                "free", "ask", "min_trust", "cost", "keywords", "when", "success", "fail"}
 
 
@@ -18,14 +18,16 @@ def names() -> list[str]:
     return sorted(p.parent.name for p in ROOT.glob("*/genre.toml"))
 
 
-def _fill(value, npc: dict):
-    """把 {npc} 換成 NPC 名字、{home} 換成他所在的地點。"""
+def _fill(value, words: dict):
+    """把 {npc} 之類的記號換成實際文字。"""
     if isinstance(value, str):
-        return value.replace("{npc}", npc["name"]).replace("{home}", npc["home"])
+        for k, v in words.items():
+            value = value.replace("{" + k + "}", v)
+        return value
     if isinstance(value, dict):
-        return {k: _fill(v, npc) for k, v in value.items()}
+        return {k: _fill(v, words) for k, v in value.items()}
     if isinstance(value, list):
-        return [_fill(v, npc) for v in value]
+        return [_fill(v, words) for v in value]
     return value
 
 
@@ -42,6 +44,7 @@ class Genre:
             self.meta, self.checks, content = data["genre"], data["checks"], data["content"]
             for entry in self.added:
                 expansion.merge(content, deepcopy(entry), self)
+            self.interludes, self.rewrites = content.get("interludes", []), content.get("rewrites", {})
             self.evidence = data["secrets"].get("evidence", {})
             self.labels, self.stats = self.meta["labels"], data["stats"]
             self.npcs = {k: {"home": self.meta["start_location"]} | n for k, n in content["npcs"].items()}
@@ -50,7 +53,7 @@ class Genre:
             self.chapters, self.endings = content["chapters"], content["endings"]
             self.events = content.get("events", [])
             self.clues, self.candidates = data["secrets"].get("clues", {}), data["secrets"].get("candidates", [])
-            self.actions = {}
+            self.actions, self._ids = {}, {a["id"] for a in content["actions"]}
             for action in content["actions"]:
                 for one in self._expand(action):
                     if one["id"] in self.actions:
@@ -61,10 +64,14 @@ class Genre:
             raise GameError(f"題材包「{self.id}」欄位缺漏或型別錯誤：{e}") from None
 
     def _expand(self, action):
-        if not action.get("each_npc"):
-            return [action]
-        return [_fill(action, n) | {"id": f"{action['id']}_{k}", "npc": k}
-                for k, n in self.npcs.items()]
+        """each_npc 替每位 NPC 各產生一個；each_location 替每個還沒有專屬行動的地點各產生一個。"""
+        if action.get("each_npc"):
+            return [_fill(action, {"npc": n["name"], "home": n["home"]}) | {"id": f"{action['id']}_{k}", "npc": k}
+                    for k, n in self.npcs.items()]
+        if action.get("each_location"):
+            return [_fill(action, {"place": n, "place_id": k}) | {"id": f"{action['id']}_{k}"}
+                    for k, n in self.locations.items() if f"{action['id']}_{k}" not in self._ids]
+        return [action]
 
     @property
     def open(self) -> bool:
@@ -80,8 +87,19 @@ class Genre:
         return "完整劇本" if not self.open else "可續寫的謎題" if self.has_secret else "開放世界"
 
     @property
-    def total_turns(self) -> int:
-        return self.meta["turns_per_chapter"] * len(self.chapters)
+    def endless(self) -> bool:
+        """沒有回合上限，由玩家自己決定何時收尾。"""
+        return bool(self.meta.get("endless"))
+
+    def chapter(self, number: int) -> dict:
+        """第 number 章的標題、開場與效果；超過原有章數時，輪流使用過場。"""
+        base = self.chapters[number - 1] if number <= len(self.chapters) else \
+            self.interludes[(number - len(self.chapters) - 1) % len(self.interludes)]
+        return base | self.rewrites.get(number, {})
+
+    @property
+    def total_turns(self) -> int | None:
+        return None if self.endless else self.meta["turns_per_chapter"] * len(self.chapters)
 
     # ---- 檢查 ----
     def _need(self, ok, message):
@@ -121,8 +139,11 @@ class Genre:
         self._refs("genre", [self.meta["default_free"]], self.actions, "行動")
         self._need(self.meta["story"] in ("open", "scripted"), "story 只能是 open 或 scripted")
         if self.open:
-            self._need(set(self.meta["expand"]) == expansion.LIMITS,
-                       f"story = open 時，expand 必須剛好有這些欄位：{sorted(expansion.LIMITS)}")
+            limits = expansion.LIMITS - ({"max_chapters"} if self.endless else set())
+            self._need(set(self.meta["expand"]) == limits, f"expand 必須剛好有這些欄位：{sorted(limits)}")
+        if self.endless:
+            self._need(self.open and not self.has_secret and self.interludes,
+                       "endless 只能用在沒有隱藏答案的 open 題材，而且要有 interludes")
         self._effects("upkeep", self.meta.get("upkeep", {}))
         for k, s in self.stats.items():
             self._need(s["min"] <= s["initial"] <= s["max"], f"數值 {k} 的初始值超出範圍")
@@ -171,7 +192,7 @@ class Genre:
         self._need(not (default.get("once") or default.get("when") or default.get("cost")),
                    "default_free 必須隨時可做")
 
-        for c in self.chapters:
+        for c in self.chapters + self.interludes:
             self._need("title" in c and "intro" in c, "章節缺少 title 或 intro")
             self._effects(f"章節 {c['title']}", c.get("effects", {}))
         for e in self.events:

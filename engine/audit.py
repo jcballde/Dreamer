@@ -25,14 +25,14 @@ def _deducible(run, genre) -> bool:
     return sum(not excluded(c) for c in genre.candidates) == 1
 
 
-def simulate(genre, games: int = 300) -> dict:
+def simulate(genre, games: int = 300, endless_turns: int = 60) -> dict:
     """一半的局亂選，一半的局優先選還能得到新資訊的選項。"""
     clues, used, results, solved = Counter(), set(), Counter(), {"random": 0, "focused": 0}
     for n in range(games):
         style = "focused" if n % 2 else "random"
         run, rng = _Run(genre, f"audit{n}"), random.Random(n)
         turns.start(run, genre)
-        while run.state["phase"] == "play":
+        while run.state["phase"] == "play" and run.state["turn"] < (genre.total_turns or endless_turns):
             options = [genre.actions[i] for i in run.state["options"]]
             if style == "focused":
                 informative = [a for a in options if a["success"].get("clue") or a["success"].get("fact")]

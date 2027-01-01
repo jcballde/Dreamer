@@ -7,6 +7,14 @@ from . import GameError, audit, genre as genres, rules, state as st, turns, web
 from .storage import Save, names
 
 
+def _of(genre):
+    return "" if genre.endless else f"/{genre.total_turns}"
+
+
+def _length(genre):
+    return "沒有回合上限" if genre.endless else f"{genre.total_turns} 回合"
+
+
 def _changes(lines):
     for line in lines:
         print(f"  ・{line}")
@@ -32,7 +40,7 @@ def show_options(save, genre):
             return
         print(f"\n回合已用完，請做最後的{genre.labels['guess']}（只有一次）：{candidates}；放棄請輸入 none")
         return
-    print(f"\n〔第 {s['turn'] + 1}/{genre.total_turns} 回合｜{genre.locations[s['location']]}〕")
+    print(f"\n〔第 {s['turn'] + 1}{_of(genre)} 回合｜{genre.locations[s['location']]}〕")
     for i, key in enumerate(s["options"], 1):
         print(f"{i}. {genre.actions[key]['name']}{rules.tag(genre.actions[key], s, genre)}")
     print("或直接輸入你想做的事。")
@@ -60,7 +68,7 @@ def show_result(r):
 
 def show_status(save, genre):
     s, label = save.state, genre.labels
-    print(f"{s['player']}｜{genre.meta['name']}｜已完成 {s['turn']}/{genre.total_turns} 回合")
+    print(f"{s['player']}｜{genre.meta['name']}｜已完成 {s['turn']}{_of(genre)} 回合")
     print("數值：" + "、".join(f"{d['name']} {s['stats'][k]}/{d['max']}" for k, d in genre.stats.items()))
     print("物品：" + ("、".join(f"{genre.items[k]['name']}×{n}（{genre.items[k]['desc']}）"
                               for k, n in s["items"].items()) or "無"))
@@ -79,7 +87,7 @@ def show_status(save, genre):
 def cmd_genres(_):
     for name in genres.names():
         g = genres.load(name)
-        print(f"{name}：{g.meta['name']}（{g.total_turns} 回合，{g.style_name}）")
+        print(f"{name}：{g.meta['name']}（{_length(g)}，{g.style_name}）")
 
 
 def cmd_ui(args):
@@ -117,7 +125,7 @@ def cmd_expand(args):
 
 def cmd_check(args):
     g = genres.load(args.genre)
-    print(f"{g.meta['name']}：格式檢查通過（{g.style_name}，{g.total_turns} 回合）")
+    print(f"{g.meta['name']}：格式檢查通過（{g.style_name}，{_length(g)}）")
     report = audit.simulate(g)
     r = report["results"]
     print(f"行動結果：成功 {r['success']:.0%}、失敗 {r['fail']:.0%}、遭拒 {r['refuse']:.0%}")
@@ -172,7 +180,7 @@ def cmd_load(args):
     show_status(save, g)
     if save.state["phase"] == "play":
         number = st.chapter(save.state, g)
-        print(f"\n第 {number} 章　{g.chapters[number - 1]['title']}\n{g.chapters[number - 1]['intro']}")
+        print(f"\n第 {number} 章　{g.chapter(number)['title']}\n{g.chapter(number)['intro']}")
     last = next((e for e in reversed(save.log) if e["type"] == "turn"), None)
     if last:
         print(f"上一回合：{last['action']}。{last['text']}")

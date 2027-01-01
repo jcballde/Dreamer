@@ -29,6 +29,7 @@ python3 -m engine play 我的存檔
 
 - **登入與同步**：用 claude.ai 帳號登入，存檔放在該帳號的私人空間，每一步都會存檔並同步到其他裝置。同一份存檔被另一台裝置使用時，會先擋下較慢的那一台。
 - **Claude 敘事**：使用玩家自己的 Claude 方案額度，不需要 API 金鑰。Claude 只描寫引擎已判定的結果，並把自由輸入對應到行動；用不了時改顯示簡短版，遊戲照常。
+- **每日次數**：預設每天最多請 Claude 30 次，可在首頁調整，所有裝置共用，台灣時間 0 點重新計算。一回合算 1 次，寫一章算 3 次。用完仍可繼續玩，只顯示簡短版。這是提醒自己用的上限，不是防作弊。
 - **續寫章節**：開放世界每章開頭可以請 Claude 依玩家走向寫下一章，引擎檢查過才收下；不合格會請 Claude 修正一次，再不行就維持原章節。
 - **限制**：需要網路；Claude 手機 App 內不能使用 Claude 敘事，請改用手機瀏覽器。網頁版不會讀寫本機的 `saves/`。
 
@@ -43,6 +44,8 @@ python3 -m engine play 我的存檔
 | `scripted` 完整劇本 | 推理、偵探、懸疑 | 開局前必須完整，引擎拒絕加寫，並額外檢查可解性 |
 
 `open` 的題材可以不設隱藏設定：`secrets.toml` 不填候選，就沒有線索與指認，玩家完成 `guess_from_turn` 回合後可用 `guess <存檔名> none` 隨時收尾。
+
+沒有隱藏設定的 `open` 題材可加上 `endless = true`：不設回合上限，原有章節走完後輪流使用 `[[interludes]]`，加寫的行動保留三章。舊局可在網頁版換成無上限的新版。
 
 隱藏設定在開局封存。開局時整份題材包也會存進存檔，之後改題材包不影響進行中的局。
 
@@ -78,7 +81,8 @@ python3 -m engine play 我的存檔
 | `rules.md`、`style.md` | 給主持人看的專屬規則與文風 |
 
 - `mode = "over"`：骰值＋數值要達到難度；`mode = "under"`：骰值要低於或等於數值＋修正。
-- 行動：`once` 成功後不再出現；`free` 只供自由輸入；`ask` 是要求的輕重，越高越容易被拒；`min_trust` 是信任門檻；`each_npc` 會替每位 NPC 各產生一個。
+- 行動：`once` 成功後不再出現；`free` 只供自由輸入；`ask` 是要求的輕重，越高越容易被拒；`min_trust` 是信任門檻；`each_npc` 會替每位 NPC 各產生一個；`each_location` 替每個還沒有專屬行動的地點各產生一個（可用 `{place}`、`{place_id}`）。
+- 數值加上 `step` 代表成長要慢：加寫章節時單次最多增加這麼多，而且行動必須是一次性。
 - 效果：`stat`、`item`、`trust`（`"*"` 代表該行動的 NPC）、`flag`、`clue`、`fact`。數量可寫整數或骰式。
 - 條件（`when`）：`chapter_min`、`chapter_max`、`flags`、`no_flags`、`items`、`clues`、`facts`、`min_stats`、`max_stats`、`min_clues`、`guess`，以及 `here`、`not_here`（目前所在地點）。
 - 地點：行動的 `at` 是做了之後人在哪裡；要限定「在當地才能做」，用 `when = { here = ["代號"] }`。NPC 可填 `home`，`each_npc` 的行動可用 `{home}` 代入。

@@ -2,16 +2,20 @@
 import json
 import os
 
-from . import GameError, genre as genres, rules, state as st, summary, turns
+from . import GameError, dice, genre as genres, rules, state as st, summary, turns
 from .storage import Save, names
+
+
+HISTORY = 60  # 畫面只放最近這麼多段，較早的留在存檔與摘要
 
 
 def _history(save, genre) -> list[dict]:
     """把回合紀錄轉成畫面上的段落。只含已公開的內容。"""
     out = []
-    for n, e in enumerate(save.log):
+    first = max(0, len(save.log) - HISTORY)
+    for n, e in enumerate(save.log[first:], first):
         if e["type"] == "chapter":
-            c = genre.chapters[e["chapter"] - 1]
+            c = genre.chapter(e["chapter"])
             out.append({"id": n, "type": "chapter", "title": f"第 {e['chapter']} 章　{c['title']}", "text": c["intro"],
                         "changes": e["changes"]})
         elif e["type"] == "turn":
@@ -27,6 +31,7 @@ def _history(save, genre) -> list[dict]:
 def view(save) -> dict:
     """畫面需要的全部資料。這裡不可放入 save.sealed 的任何內容。"""
     g, s = save.genre, save.state
+    spread = len({n["home"] for n in g.npcs.values()}) > 1
     return {
         "save": save.name, "seq": s["seq"], "title": g.meta["name"], "opening": g.meta["opening"],
         "player": s["player"], "phase": s["phase"], "turn": s["turn"], "total": g.total_turns,
@@ -35,7 +40,8 @@ def view(save) -> dict:
                   for k, d in g.stats.items()],
         "items": [{"name": g.items[k]["name"], "desc": g.items[k]["desc"], "count": n,
                    "usable": "use" in g.items[k]} for k, n in s["items"].items()],
-        "npcs": [{"name": n["name"], "desc": n["desc"], "trust": s["relations"][k]}
+        "npcs": [{"name": n["name"], "desc": n["desc"], "trust": s["relations"][k],
+                  "place": g.locations[n["home"]] if spread else ""}
                  for k, n in g.npcs.items()],
         "clues": [{"name": g.clues[k]["name"], "text": t} for k, t in s["clues"].items()],
         "facts": list(s["facts"].values()),
@@ -44,6 +50,7 @@ def view(save) -> dict:
         "candidates": [c["name"] for c in g.candidates] if turns.can_guess(s, g) else [],
         "has_secret": g.has_secret, "can_end": turns.can_guess(s, g), "expand": turns.next_chapter(s, g),
         "places": list(g.locations.values()),
+        "upgradable": turns.upgradable(save), "earlier": len(save.log) > HISTORY,
         "history": _history(save, g),
     }
 
@@ -117,6 +124,19 @@ def expand(body):
     return view(save)
 
 
+def upgrade(body):
+    save = _current(body)
+    turns.upgrade(save)
+    save.write()
+    return view(save)
+
+
+def _some(rows, head=8, tail=12) -> list:
+    """長局的名單會越來越長，提示詞只放最前面與最近加入的。"""
+    rows = list(rows)
+    return rows if len(rows) <= head + tail else rows[:head] + rows[-tail:]
+
+
 def route_prompt(save, text: str) -> str:
     """請 Claude 把自由輸入對應到行動代號；難度與結果仍由引擎決定。"""
     options = "\n".join(f"{a['id']}：{a['name']}" for a in rules.available(save.state, save.genre))
@@ -138,8 +158,10 @@ def narration_prompt(save, entry_id: int, style: str, rule_text: str, earlier: l
     if entry is None:
         raise GameError("找不到這個回合。")
     chapter = [h for h in v["history"] if h["type"] == "chapter" and h["id"] < entry_id][-1]
-    known = [f"【{c['name']}】{c['text']}" for c in v["clues"]] + v["facts"]
-    people = "\n".join(f"- {n['name']}（{v['labels']['trust']} {n['trust']}）：{n['desc']}" for n in v["npcs"])
+    known = [f"【{c['name']}】{c['text']}" for c in v["clues"]] + v["facts"][-15:]
+    said = entry["title"] + entry["input"] + entry["text"] + (entry["event"] or "")
+    close = [n for n in v["npcs"] if len(v["npcs"]) <= 8 or n["place"] == v["location"] or n["name"] in said][-10:]
+    people = "\n".join(f"- {n['name']}（{v['labels']['trust']} {n['trust']}）：{n['desc']}" for n in close)
     changes = entry["changes"] + entry["event_changes"]
     return f"""你是正體中文（台灣用語）文字 RPG 的敘事者。把下面這一回合寫成一段故事。
 
@@ -197,6 +219,15 @@ def expand_prompt(save, style: str, earlier: list[str], failed: dict | None = No
         "events": [{"text": "突發小事", "effects": {"stat": {stat: -1}}}],
     }
     history = summary.render(g, s, save.log).split("## ")[-2:]
+    past = [e["chapter"] for e in save.log if e["type"] == "chapter" and e["chapter"] < number][-15:]
+    levels = g.checks["difficulty"]
+    guide = ""
+    if g.checks["mode"] == "over":
+        low, high = (dice.roll(g.checks["dice"], end) for end in (dice._Fixed(0), dice._Fixed(1)))
+        guide = f"\n骰子平均 {(low + high) / 2:g}，加上主角的數值要達到難度的點數。依主角現在的數值挑難度，讓多數行動約有五到七成把握，少數很難。"
+    slow = [d["name"] for d in g.stats.values() if "step" in d]
+    if slow:
+        guide += f"\n{'、'.join(slow)}屬於能力，成長要慢：整章最多一個行動能提升，只加 1，而且該行動必須設 \"once\": true。"
     table = lambda rows: "\n".join(f"- {k}：{x}" for k, x in rows)
     secret = "這個題材有謎底而你不知道：不可新增線索，不可寫出任何指向特定人物的內容。\n- " if g.has_secret else ""
     again = f"""
@@ -220,14 +251,13 @@ def expand_prompt(save, style: str, earlier: list[str], failed: dict | None = No
 # 現有代號
 數值：
 {table((k, d['name']) for k, d in g.stats.items())}
-難度：{'、'.join(g.checks['difficulty'])}
+難度：{'、'.join(f'{k}（{x}）' for k, x in levels.items())}{guide}
 地點：
-{table(g.locations.items())}
+{table(_some(g.locations.items()))}
 人物：
-{table((k, f"{n['name']}，在{g.locations[n['home']]}，{g.labels['trust']} {s['relations'][k]}。{n['desc']}") for k, n in g.npcs.items())}
+{table((k, f"{n['name']}，在{g.locations[n['home']]}，{g.labels['trust']} {s['relations'][k]}。{n['desc']}") for k, n in _some(g.npcs.items()))}
 物品：
-{table((k, i['name']) for k, i in g.items.items())}
-已用過的行動代號：{'、'.join(g.actions)}
+{table((k, i['name']) for k, i in _some(g.items.items()))}
 
 # 背景與文風
 {g.meta['opening']}
@@ -235,7 +265,10 @@ def expand_prompt(save, style: str, earlier: list[str], failed: dict | None = No
 
 # 目前狀態
 主角 {s['player']}，在{g.locations[s['location']]}。{'、'.join(f"{d['name']} {s['stats'][k]}/{d['max']}" for k, d in g.stats.items())}
-得知的事：{'；'.join([*s['clues'].values(), *s['facts'].values()]) or '無'}
+得知的事：{'；'.join([*s['clues'].values(), *list(s['facts'].values())[-20:]]) or '無'}
+
+# 走過的章節
+{'、'.join(f'第 {n} 章 {g.chapter(n)["title"]}' for n in past)}
 
 # 最近經過
 {chr(10).join(history)}

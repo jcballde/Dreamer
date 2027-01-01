@@ -45,11 +45,11 @@ class FullGame(Base):
         for name in genres.names():
             g = genres.load(name)
             with self.subTest(name):
-                self.assertGreaterEqual(g.total_turns, 20)
+                turns_ = g.total_turns or 45
                 code, out = self.cli("new", name, name)
                 self.assertEqual(code, 0, out)
                 truths = [c["truth"] for c in g.candidates]
-                for turn in range(1, g.total_turns + 1):
+                for turn in range(1, turns_ + 1):
                     self.assertIn("1. ", out)
                     self.assertIn("3. ", out)
                     args = [str(turn % 3 + 1)] if turn % 4 else ["--text", "我想試試別的辦法"]
@@ -58,7 +58,8 @@ class FullGame(Base):
                     self.assertFalse(any(t in out for t in truths))
                     summary = (self.root / name / "summary.md").read_text()
                     self.assertEqual(summary.count("## 第"), turn // 5)
-                self.assertEqual(self.cli("act", name, "1")[0], 1)
+                if not g.endless:
+                    self.assertEqual(self.cli("act", name, "1")[0], 1)
                 code, out = self.cli("guess", name, g.candidates[0]["name"] if g.has_secret else "none")
                 self.assertEqual(code, 0, out)
                 self.assertEqual(any(t in out for t in truths), g.has_secret)
@@ -75,14 +76,14 @@ class FullGame(Base):
                 save = Save(f"x{n}", st.create(g, "測試"), secrets.draw(g, str(n)), "", [])
                 before = json.dumps(save.sealed)
                 turns.start(save, g)
-                for _ in range(g.total_turns):
+                for _ in range(g.total_turns or 45):
                     self.assertEqual(len(set(save.state["options"])), 3)
                     pool = rules.available(save.state, g)
                     action = pick.choice(pool) if n % 2 else g.actions[pick.choice(save.state["options"])]
                     seen.add(turns.act(save, g, action)["result"])
                     for k, v in save.state["stats"].items():
                         self.assertTrue(g.stats[k]["min"] <= v <= g.stats[k]["max"])
-                self.assertEqual(save.state["phase"], "guess")
+                self.assertEqual(save.state["phase"], "play" if g.endless else "guess")
                 self.assertEqual(json.dumps(save.sealed), before)
             self.assertEqual(seen, {"success", "fail", "refuse"})
 
@@ -346,7 +347,8 @@ class Browser(Base):
             out = self.run_cmd("new", genre=name, name="甲")
             save = out["view"]["save"]
             for n in range(20):
-                out = self.run_cmd("act", save=save, seq=out["view"]["seq"], choice="1", files=out["files"])
+                out = self.run_cmd("act", save=save, seq=out["view"]["seq"], choice="1", files=out["files"],
+                                   parts=out["parts"], chunks=out["chunks"])
                 last = [h for h in out["view"]["history"] if h["type"] == "turn"][-1]
                 prompt = self.run_cmd("narrate", save=save, files=out["files"], id=last["id"], earlier=["前文"])["prompt"]
                 self.assertIn(last["text"], prompt)
@@ -418,7 +420,8 @@ class OpenWorld(Base):
         save = self.chapter_end()
         prompt = api.expand_prompt(save, "文風", ["前文"])
         self.assertIn("第 2 章", prompt)
-        self.assertIn("bounty", prompt)
+        self.assertIn("秦昭", prompt)
+        self.assertIn("極難（22）", prompt)
         view = api.expand({"save": "t", "seq": save.state["seq"], "draft": self.DRAFT})
         self.assertIsNone(view["expand"])
         self.assertIn("碼頭", view["places"])
@@ -444,20 +447,69 @@ class OpenWorld(Base):
                 api.expand({"save": "t", "seq": save.state["seq"], "draft": draft})
             self.assertEqual(before, ((save.dir / "state.json").read_bytes(), (save.dir / "script.json").read_bytes()))
 
-    def test_longest_game_fits_cloud_document(self):
-        save, g = self.new("jianghu")
-        rng, chapters = random.Random(1), 1
-        while save.state["phase"] != "over" and save.state["turn"] < 60:
-            if number := turns.next_chapter(save.state, save.genre):
+    def test_growth_is_slow_in_new_chapters(self):
+        save = self.chapter_end()
+        action = self.DRAFT["actions"][0]
+        for change in ({"once": False}, {"success": {"text": "好", "stat": {"agility": 2}}}):
+            with self.assertRaises(GameError):
+                turns.expand(save, save.genre, self.DRAFT | {"actions": [action | change]})
+
+    def test_endless_game_survives_cloud_storage(self):
+        """300 回合、每章加寫：主文件與分段都要低於雲端上限，舊分段不可變動，提示詞不可越來越長。"""
+        call = lambda c, **b: json.loads(browser.call(c, json.dumps(b)))
+        out = call("new", genre="jianghu", name="甲")
+        name, cloud, sizes, rng = out["view"]["save"], {}, [], random.Random(1)
+        size = lambda x: len(json.dumps(x, ensure_ascii=False).encode())
+        for turn in range(300):
+            kept = lambda: {"save": name, "files": out["files"], "parts": out["parts"],
+                            "chunks": {k: cloud[k] for v in out["parts"].values() for k in v}}
+            if number := out["view"]["expand"]:
+                sizes.append(len(call("draft", earlier=[], **kept())["prompt"]))
                 draft = json.loads(json.dumps(self.DRAFT).replace("c2_", f"c{number}_"))
-                draft["facts"] = {f"c{number}_pad": "字" * 4000}
-                turns.expand(save, save.genre, draft)
-                chapters = number
-            turns.act(save, save.genre, save.genre.actions[rng.choice(save.state["options"])])
+                draft["actions"] += [{"id": f"c{number}_pad", "name": "填充", "kind": "pad", "success": {"text": "字" * 1500}}]
+                draft["facts"] = {f"c{number}_f": "得知一件江湖舊事，說來話長。"}
+                out = call("expand", seq=out["view"]["seq"], draft=draft, **kept())
+                self.assertNotIn("error", out)
+                cloud |= out["chunks"]
+            before = dict(cloud)
+            out = call("act", seq=out["view"]["seq"], choice=str(rng.randint(1, 3)), **kept())
+            cloud |= out["chunks"]
+            self.assertTrue(all(cloud[k] == v for k, v in before.items()))
+            self.assertLess(size(out["files"]), 200 * 1024)
+        self.assertEqual(out["view"]["turn"], 300)
+        self.assertEqual(out["view"]["phase"], "play")
+        self.assertLess(max(map(size, cloud.values())), 200 * 1024)
+        self.assertLess(len(cloud), 30)
+        self.assertLess(sizes[-1], sizes[5] * 1.6)
+        self.assertLessEqual(len(out["view"]["history"]), api.HISTORY)
+        bad = kept()
+        bad["chunks"].popitem()
+        self.assertIn("error", call("view", **bad))
+
+    def test_old_save_upgrades_to_endless(self):
+        g = genres.load("jianghu")
+        texts = g.texts | {"genre": g.texts["genre"].replace("endless = true", "").replace("[expand]", "[expand]\nmax_chapters = 12")}
+        old = genres.Genre("jianghu", texts)
+        save = Save.create("old", st.create(old, "甲"), secrets.draw(old, "s"), old)
+        turns.start(save, old)
+        for _ in range(5):
+            turns.act(save, old, old.actions["rest"])
+        turns.expand(save, old, self.DRAFT)
+        while save.state["phase"] == "play":
+            turns.act(save, save.genre, save.genre.actions["rest"])
         save.write()
-        self.assertEqual(chapters, 12)
-        size = sum((save.dir / f).stat().st_size for f in Save.FILES)
-        self.assertLess(size * 1.15, 256 * 1024)
+        save = Save.load("old")
+        self.assertTrue(api.view(save)["upgradable"])
+        stats = dict(save.state["stats"])
+        view = api.upgrade({"save": "old", "seq": save.state["seq"]})
+        self.assertEqual((view["phase"], view["turn"], view["total"], view["upgradable"]), ("play", 30, None, False))
+        again = Save.load("old")
+        self.assertIn("c2_dock", again.genre.locations)
+        self.assertEqual(again.state["stats"]["arm"], stats["arm"])
+        self.assertIn("go_c2_dock", {a["id"] for a in rules.available(again.state, again.genre)})
+        mystery, _ = self.new("wuxia")
+        with self.assertRaises(GameError):
+            turns.upgrade(mystery)
 
 
 class Packs(unittest.TestCase):

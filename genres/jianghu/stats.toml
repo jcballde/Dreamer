@@ -17,34 +17,38 @@ max = 10
 name = "武藝"
 initial = 4
 min = 0
-max = 10
+max = 20
+step = 1                  # 加寫章節時，單次最多 +1
 
 [agility]
 name = "身法"
 initial = 4
 min = 0
-max = 10
+max = 20
+step = 1                  # 加寫章節時，單次最多 +1
 
 [wit]
 name = "見識"
 initial = 4
 min = 0
-max = 10
+max = 20
+step = 1                  # 加寫章節時，單次最多 +1
 
 [speech]
 name = "口才"
 initial = 4
 min = 0
-max = 10
+max = 20
+step = 1                  # 加寫章節時，單次最多 +1
 
 [fame]
 name = "俠名"
 initial = 0
-min = -15
-max = 15
+min = -30
+max = 30
 
 [silver]
 name = "銀兩"
 initial = 5
 min = 0
-max = 50
+max = 999

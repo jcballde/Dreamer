@@ -78,6 +78,24 @@ def inspect(draft: dict, limits: dict):
         _need(0 <= n.get("trust", -1) <= 50, f"NPC {k} 的初始 trust 須介於 0 到 50")
 
 
+def check_growth(draft: dict, stats: dict):
+    """標了 step 的數值成長要慢：單次不超過 step，而且必須是一次性的行動。"""
+    def over(effects):
+        return [k for k, v in effects.get("stat", {}).items()
+                if "step" in stats[k] and dice.highest(v) > stats[k]["step"]]
+
+    def grows(effects):
+        return [k for k, v in effects.get("stat", {}).items() if "step" in stats[k] and dice.highest(v) > 0]
+    for a in draft["actions"]:
+        both = [a["success"], a.get("fail", {})]
+        for e in both:
+            _need(not over(e), f"行動 {a['id']} 的 {over(e)} 單次增加太多")
+        _need(a.get("once") or not any(grows(e) for e in both), f"行動 {a['id']} 會提升能力，必須設 once")
+    for e in [x.get("effects", {}) for x in draft.get("events", [])] + [
+            i.get("use", {}) for i in draft.get("items", {}).values()]:
+        _need(not grows(e), "事件與物品不能直接提升能力")
+
+
 def merge(content: dict, entry: dict, genre):
     """把 {"chapter": 章數, "draft": 草稿} 併入題材內容。"""
     _need(genre.open, "這個題材是完整劇本，開局後不能加寫。")
@@ -86,6 +104,9 @@ def merge(content: dict, entry: dict, genre):
         inspect(draft, genre.meta["expand"])
     except (AttributeError, TypeError) as e:
         raise GameError(f"加寫章節：欄位型別錯誤（{e}）") from None
+    if genre.endless:  # 沒有終點的題材，加寫的行動只保留三章，免得舊事越積越多
+        for a in draft["actions"]:
+            a.setdefault("when", {}).setdefault("chapter_max", number + 2)
     for table in TABLES:
         target = content.setdefault(table, {})
         clash = set(target) & set(draft.get(table, {}))
@@ -94,7 +115,9 @@ def merge(content: dict, entry: dict, genre):
     for name in LISTS:
         content.setdefault(name, []).extend(draft.get(name, []))
     chapters = content["chapters"]
-    if number > len(chapters):
+    if genre.endless and number > len(chapters):
+        content.setdefault("rewrites", {})[number] = draft["chapter"]
+    elif number > len(chapters):
         chapters.append(draft["chapter"])
     else:  # 只換標題與開場；原本的章首效果已經生效，予以保留
         chapters[number - 1] = chapters[number - 1] | draft["chapter"]

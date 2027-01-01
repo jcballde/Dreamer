@@ -36,7 +36,7 @@ def _pick_options(save, genre, rng):
 
 def _enter_chapter(save, genre, rng) -> dict:
     number = st.chapter(save.state, genre)
-    chapter = genre.chapters[number - 1]
+    chapter = genre.chapter(number)
     changes = st.apply(save.state, genre, chapter.get("effects", {}), rng, save.sealed)
     save.log.append({"type": "chapter", "chapter": number, "changes": changes, "gained": []})
     return {"number": number, "title": chapter["title"], "text": chapter["intro"], "changes": changes}
@@ -119,7 +119,7 @@ def act(save, genre, action: dict, text: str = "") -> dict:
     })
     result["chapter_end"] = number if state["turn"] % genre.meta["turns_per_chapter"] == 0 else None
     result["chapter"] = None
-    if state["turn"] >= genre.total_turns:
+    if not genre.endless and state["turn"] >= genre.total_turns:
         state["phase"], state["options"] = "guess", []
     else:
         if result["chapter_end"]:
@@ -153,7 +153,7 @@ def next_chapter(state: dict, genre) -> int | None:
     if not genre.open or not state["turn"] or state["turn"] % per or state["phase"] == "over":
         return None
     number = state["turn"] // per + 1
-    if number > genre.meta["expand"]["max_chapters"] or number in [a["chapter"] for a in genre.added]:
+    if number > genre.meta["expand"].get("max_chapters", number) or number in [a["chapter"] for a in genre.added]:
         return None
     return number
 
@@ -181,6 +181,7 @@ def expand(save, genre, text: str | dict):
         raise GameError("現在不能加寫：只能在一章剛結束、下一章還沒行動時加寫，每章一次，且不超過章數上限。")
     draft = expansion.parse(text) if isinstance(text, str) else text
     grown = genres.Genre(genre.id, genre.texts, genre.added + [{"chapter": number, "draft": draft}])
+    expansion.check_growth(draft, grown.stats)
     for k, n in grown.npcs.items():
         state["relations"].setdefault(k, n["trust"])
     _rehearse(state, grown, save.sealed, draft)
@@ -189,11 +190,35 @@ def expand(save, genre, text: str | dict):
         state["phase"] = "play"
         opening = _enter_chapter(save, grown, rng)
     else:
-        chapter = grown.chapters[number - 1]
+        chapter = grown.chapter(number)
         opening = {"number": number, "title": chapter["title"], "text": chapter["intro"], "changes": []}
     _pick_options(save, grown, rng)
     save.genre = grown
     return grown, opening
+
+
+def upgradable(save) -> bool:
+    """進行中的局能不能換成沒有回合上限的新版題材包。有隱藏答案的局一律不能換。"""
+    g = save.genre
+    if g.endless or g.has_secret or save.state["phase"] == "over" or g.id not in genres.names():
+        return False
+    return genres.load(g.id).endless
+
+
+def upgrade(save):
+    """保留進度，換成新版題材包。"""
+    if not upgradable(save):
+        raise GameError("這一局不能更新。")
+    genre = genres.Genre(save.genre.id, genres.load(save.genre.id).texts, save.genre.added)
+    state = save.state
+    for k, n in genre.npcs.items():
+        state["relations"].setdefault(k, n["trust"])
+    rng = _rng(save)
+    if state["phase"] == "guess":
+        state["phase"] = "play"
+        _enter_chapter(save, genre, rng)
+    _pick_options(save, genre, rng)
+    save.replace_script(genre)
 
 
 def can_guess(state: dict, genre) -> bool:

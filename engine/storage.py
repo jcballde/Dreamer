@@ -75,9 +75,13 @@ class Save:
         target = folder / "secret.sealed"
         target.write_bytes(blob)
         target.chmod(0o444)
-        (folder / "script.json").write_text(
-            json.dumps(genre.texts, ensure_ascii=False, indent=1), encoding="utf-8")
-        return cls(name, state, sealed, _sha(blob), [], genre)
+        save = cls(name, state, sealed, _sha(blob), [], genre)
+        save.replace_script(genre)
+        return save
+
+    def replace_script(self, genre):
+        self.genre = genre
+        _replace(self.dir / "script.json", json.dumps(genre.texts, ensure_ascii=False, indent=1))
 
     @classmethod
     def load(cls, name: str) -> "Save":

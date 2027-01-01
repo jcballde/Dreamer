@@ -120,6 +120,26 @@ title = "歲末寒燈"
 intro = "大雪落下，這一年就要過完。清溪鎮的茶棚還亮著燈，桌上替你留了一碗熱茶。"
 effects = { stat = { hp = 3 }, item = { wine = 1 } }
 
+[[interludes]]
+title = "又是一年春"
+intro = "溪水漲了，柳絮飄進茶棚。老莫換了新的段子，路上也多了幾張生面孔。"
+effects = { stat = { hp = 2, silver = 1 } }
+
+[[interludes]]
+title = "夏雨連江"
+intro = "連日大雨，江水漫過碼頭。趕路的人擠在屋簷下，什麼消息都有人說。"
+effects = { stat = { qi = 2 } }
+
+[[interludes]]
+title = "秋風捲葉"
+intro = "落葉鋪滿山道，各派忙著過冬前的最後一趟買賣，舊帳也趕在這時候清算。"
+effects = { item = { salve = 1 } }
+
+[[interludes]]
+title = "冬夜圍爐"
+intro = "雪封了山路，酒肆裡爐火正旺。有人說起你從前的事，說得比你記得的還清楚。"
+effects = { stat = { hp = 3 } }
+
 # ---- 趕路 ----
 
 [[actions]]
@@ -181,6 +201,18 @@ weight = 1
 when = { not_here = ["valley"] }
 keywords = ["忘憂谷", "去忘憂谷", "前往忘憂谷"]
 success = { text = "你穿過一線天，眼前豁然開朗，滿谷都是藥草的氣味。" }
+
+# 加寫章節新增的地點，也能靠自由輸入再去
+[[actions]]
+id = "go"
+name = "前往{place}"
+kind = "travel"
+each_location = true
+free = true
+at = "{place_id}"
+when = { not_here = ["{place_id}"] }
+keywords = ["{place}", "去{place}", "前往{place}"]
+success = { text = "你收拾行囊，動身前往{place}，抵達時天色正好。" }
 
 # ---- 到處都能做 ----
 
@@ -661,6 +693,64 @@ keywords = ["疫病", "救治", "瘟疫"]
 success = { text = "七天七夜，村裡的咳嗽聲終於停了。", stat = { fame = 4 }, trust = { ye = 10 } }
 fail = { text = "你累得幾乎站不住，仍有人沒救回來。", stat = { hp = -3 } }
 
+# ---- 長年苦修：沒有次數限制，但很難 ----
+
+[[actions]]
+id = "seclude_arm"
+name = "在瀑布下閉關練劍"
+kind = "train"
+at = "mount"
+stat = "arm"
+difficulty = "難"
+weight = 2
+when = { here = ["mount"], chapter_min = 3, max_stats = { arm = 11 } }
+cost = { qi = 4 }
+keywords = ["閉關", "苦修", "在瀑布下閉關練劍"]
+success = { text = "水聲忽然靜了。你睜開眼，劍尖上停著一滴水。", stat = { arm = 1 } }
+fail = { text = "水勢太猛，你撐不到半個時辰。", stat = { hp = -1 } }
+
+[[actions]]
+id = "seclude_agility"
+name = "在林梢之間練輕功"
+kind = "train"
+at = "woods"
+stat = "agility"
+difficulty = "難"
+weight = 2
+when = { here = ["woods"], chapter_min = 3, max_stats = { agility = 11 } }
+cost = { qi = 4 }
+keywords = ["閉關", "苦修", "在林梢之間練輕功"]
+success = { text = "你踏過整片樹梢，枝葉只輕輕一顫。", stat = { agility = 1 } }
+fail = { text = "樹枝應聲而斷，你摔得七葷八素。", stat = { hp = -1 } }
+
+[[actions]]
+id = "seclude_wit"
+name = "在藥廬通宵讀醫書"
+kind = "train"
+at = "valley"
+stat = "wit"
+difficulty = "難"
+weight = 2
+when = { here = ["valley"], chapter_min = 3, max_stats = { wit = 11 } }
+cost = { qi = 4 }
+keywords = ["閉關", "苦修", "在藥廬通宵讀醫書"]
+success = { text = "天亮時，那些看不懂的字句忽然都連了起來。", stat = { wit = 1 } }
+fail = { text = "你讀到一半睡著，醒來臉上印著墨痕。", stat = { hp = -1 } }
+
+[[actions]]
+id = "seclude_speech"
+name = "到茶樓與各路人物論辯"
+kind = "train"
+at = "city"
+stat = "speech"
+difficulty = "難"
+weight = 2
+when = { here = ["city"], chapter_min = 3, max_stats = { speech = 11 } }
+cost = { qi = 4 }
+keywords = ["閉關", "苦修", "到茶樓與各路人物論辯"]
+success = { text = "一番話說完，滿座的人都替你斟茶。", stat = { speech = 1 } }
+fail = { text = "你被問得啞口無言，只好乾笑兩聲。", stat = { hp = -1 } }
+
 # ---- 只供自由輸入 ----
 
 [[actions]]
@@ -754,6 +844,11 @@ text = "霧起時，松林深處傳來一聲長長的狼嚎。"
 when = { here = ["woods"] }
 
 # ---- 結局：由上而下，第一個符合的生效 ----
+
+[[endings]]
+title = "天下第一"
+text = "最後一個上山挑戰的人放下劍，向你深深一揖。從此江湖上提到「天下第一」四個字，沒有人再問是誰。"
+when = { min_stats = { arm = 12, fame = 20 } }
 
 [[endings]]
 title = "一諾定山河"
