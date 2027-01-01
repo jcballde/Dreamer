@@ -14,6 +14,8 @@ from . import GameError
 def draw(genre, seed: str | None = None) -> dict:
     """抽定答案，並把所有相關文字一起快照，之後改題材包也不影響這一局。"""
     seed = seed or os.urandom(16).hex()
+    if not genre.has_secret:  # 沒有謎底的題材，仍封存亂數種子，避免重骰
+        return {"seed": seed, "key": os.urandom(16).hex(), "answer": None, "truth": "", "clues": {}}
     answer = random.Random(f"{seed}:secret").choice(genre.candidates)
     return {
         "seed": seed, "key": os.urandom(16).hex(),

@@ -12,6 +12,9 @@ def met(when: dict, state: dict, genre) -> bool:
         and all(c in state["clues"] for c in when.get("clues", []))
         and all(f in state["facts"] for f in when.get("facts", []))
         and all(state["stats"][k] >= v for k, v in when.get("min_stats", {}).items())
+        and all(state["stats"][k] <= v for k, v in when.get("max_stats", {}).items())
+        and state["location"] in when.get("here", [state["location"]])
+        and state["location"] not in when.get("not_here", [])
         and len(state["clues"]) >= when.get("min_clues", 0)
         and when.get("guess", state["guess"]) == state["guess"]
     )

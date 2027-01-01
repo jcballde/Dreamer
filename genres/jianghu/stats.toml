@@ -1,0 +1,50 @@
+[hp]
+name = "氣血"
+initial = 12
+min = 0
+max = 12
+[hp.on_min]
+text = "你眼前一黑倒在路旁，醒來時躺在陌生人的板車上，身上的銀子少了些。"
+stat = { hp = 6, silver = -3, fame = -1 }
+
+[qi]
+name = "內力"
+initial = 6
+min = 0
+max = 10
+
+[arm]
+name = "武藝"
+initial = 4
+min = 0
+max = 10
+
+[agility]
+name = "身法"
+initial = 4
+min = 0
+max = 10
+
+[wit]
+name = "見識"
+initial = 4
+min = 0
+max = 10
+
+[speech]
+name = "口才"
+initial = 4
+min = 0
+max = 10
+
+[fame]
+name = "俠名"
+initial = 0
+min = -15
+max = 15
+
+[silver]
+name = "銀兩"
+initial = 5
+min = 0
+max = 50

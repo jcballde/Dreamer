@@ -1,0 +1,26 @@
+name = "江湖行"
+opening = "你背著一柄舊劍、揣著幾兩碎銀，走進了清溪鎮。沒有血仇，也沒有人在等你。往北是落霞山的劍派，往西是黑松林裡的山寨，往南是繁華的臨江城，再遠些，聽說有一座忘憂谷。要當大俠、當山大王、做生意還是懸壺濟世，都由你自己走出來。"
+story = "open"
+turns_per_chapter = 5
+start_location = "town"
+default_free = "improv_wit"
+event_chance = 30
+guess_from_turn = 10
+start_items = { salve = 1 }
+
+# 加寫章節的上限：總章數，以及單次效果最多給多少
+[expand]
+max_chapters = 12
+stat = 3
+trust = 10
+item = 2
+bonus = 1
+
+[labels]
+trust = "交情"
+clue = "線索"
+fact = "江湖閱歷"
+guess = "收山"
+
+[upkeep.stat]
+qi = 1

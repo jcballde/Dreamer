@@ -1,4 +1,5 @@
 """回合流程：產生選項、解讀輸入、推進回合與章節、指認與結局。"""
+import copy
 import random
 
 from . import GameError, expansion, genre as genres, items, rules, secrets, state as st
@@ -157,7 +158,20 @@ def next_chapter(state: dict, genre) -> int | None:
     return number
 
 
-def expand(save, genre, text: str):
+def _rehearse(state: dict, genre, sealed: dict, draft: dict):
+    """在複本上把新內容全部套用一次，避免收下後才在遊玩途中出錯。"""
+    try:
+        for e in [x for a in draft["actions"] for x in (a["success"], a.get("fail", {}))] + [
+                e.get("effects", {}) for e in draft.get("events", [])]:
+            st.apply(copy.deepcopy(state), genre, e, random.Random(0), sealed, next(iter(genre.npcs)))
+        for a in genre.actions.values():
+            rules.met(a.get("when", {}), state, genre)
+            rules.tag(a, state, genre)
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        raise GameError(f"加寫章節：內容無法執行（{e}）") from None
+
+
+def expand(save, genre, text: str | dict):
     """加入一章，傳回 (新的題材物件, 章節開場)。不合格就報錯，存檔不變。"""
     if not genre.open:
         raise GameError("這個題材是完整劇本，開局後不能加寫。")
@@ -165,10 +179,11 @@ def expand(save, genre, text: str):
     state, number = save.state, next_chapter(save.state, genre)
     if number is None:
         raise GameError("現在不能加寫：只能在一章剛結束、下一章還沒行動時加寫，每章一次，且不超過章數上限。")
-    grown = genres.Genre(genre.id, genre.texts,
-                         genre.added + [{"chapter": number, "draft": expansion.parse(text)}])
+    draft = expansion.parse(text) if isinstance(text, str) else text
+    grown = genres.Genre(genre.id, genre.texts, genre.added + [{"chapter": number, "draft": draft}])
     for k, n in grown.npcs.items():
         state["relations"].setdefault(k, n["trust"])
+    _rehearse(state, grown, save.sealed, draft)
     rng = _rng(save)
     if state["phase"] == "guess":
         state["phase"] = "play"
@@ -187,7 +202,7 @@ def can_guess(state: dict, genre) -> bool:
 
 
 def guess(save, genre, name: str) -> dict:
-    """最終指認，只有一次；name 為 none 代表放棄。結束後才公布真相。"""
+    """最終指認，只有一次；name 為 none 代表放棄，沒有謎底的題材則是收尾。結束後才公布真相。"""
     _require(save, "play", "guess")
     state = save.state
     if not can_guess(state, genre):
@@ -197,11 +212,13 @@ def guess(save, genre, name: str) -> dict:
     else:
         target = next((c["id"] for c in genre.candidates if name in (c["id"], c["name"])), None)
         if target is None:
-            raise GameError("沒有這個人選。可選：" + "、".join(c["name"] for c in genre.candidates))
+            raise GameError("沒有這個人選。可選：" + ("、".join(c["name"] for c in genre.candidates) or "none"))
         state["guess"] = "right" if secrets.verify(save.sealed, target) else "wrong"
     ending = next(e for e in genre.endings if rules.met(e.get("when", {}), state, genre))
     state["phase"], state["options"] = "over", []
-    state["ending"] = f"{ending['title']}：{ending['text']}\n\n真相：{save.sealed['truth']}"
+    state["ending"] = f"{ending['title']}：{ending['text']}"
+    if genre.has_secret:
+        state["ending"] += f"\n\n真相：{save.sealed['truth']}"
     save.log.append({"type": "end", "chapter": st.chapter(state, genre), "guess": state["guess"],
                      "ending": ending["title"], "gained": []})
     return {"text": state["ending"]}

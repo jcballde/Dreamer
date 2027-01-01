@@ -1,7 +1,8 @@
 """畫面與引擎之間的共用介面：本機網頁與瀏覽器版都走這裡。"""
+import json
 import os
 
-from . import GameError, genre as genres, rules, state as st, turns
+from . import GameError, genre as genres, rules, state as st, summary, turns
 from .storage import Save, names
 
 
@@ -41,6 +42,8 @@ def view(save) -> dict:
         "options": [{"name": g.actions[k]["name"], "tag": rules.tag(g.actions[k], s, g).strip("（）")}
                     for k in s["options"]],
         "candidates": [c["name"] for c in g.candidates] if turns.can_guess(s, g) else [],
+        "has_secret": g.has_secret, "can_end": turns.can_guess(s, g), "expand": turns.next_chapter(s, g),
+        "places": list(g.locations.values()),
         "history": _history(save, g),
     }
 
@@ -58,7 +61,7 @@ def home(_=None) -> dict:
             saves.append({"name": name, "error": str(e)})
     return {"saves": saves, "genres": [
         {"id": g.id, "name": g.meta["name"], "opening": g.meta["opening"], "turns": g.total_turns,
-         "story": "開放世界" if g.open else "完整劇本"} for g in packs]}
+         "story": g.style_name} for g in sorted(packs, key=lambda g: (g.has_secret, g.id))]}
 
 
 def _text(body, key, limit=500) -> str:
@@ -107,6 +110,13 @@ def guess(body):
     return view(save)
 
 
+def expand(body):
+    save = _current(body)
+    turns.expand(save, save.genre, body.get("draft"))
+    save.write()
+    return view(save)
+
+
 def route_prompt(save, text: str) -> str:
     """請 Claude 把自由輸入對應到行動代號；難度與結果仍由引擎決定。"""
     options = "\n".join(f"{a['id']}：{a['name']}" for a in rules.available(save.state, save.genre))
@@ -149,7 +159,7 @@ def narration_prompt(save, entry_id: int, style: str, rule_text: str, earlier: l
 
 # 背景
 {v['opening']}
-主角：{v['player']}。{chapter['title']}：{chapter['text']}
+主角：{v['player']}，目前在{v['location']}。{chapter['title']}：{chapter['text']}
 人物：
 {people}
 玩家已知：
@@ -165,3 +175,68 @@ def narration_prompt(save, entry_id: int, style: str, rule_text: str, earlier: l
 發生的事：{entry['text']}
 變化：{'；'.join(changes) or '無'}
 突發事件：{entry['event'] or '無'}"""
+
+
+def expand_prompt(save, style: str, earlier: list[str], failed: dict | None = None) -> str:
+    """請 Claude 依玩家走向寫下一章。引擎收下前會再檢查一次；這裡同樣不可放入 save.sealed。"""
+    g, s = save.genre, save.state
+    limits, number = g.meta["expand"], turns.next_chapter(s, g)
+    if number is None:
+        raise GameError("現在不能加寫下一章。")
+    stat, level = next(iter(g.stats)), next(iter(g.checks["difficulty"]))
+    example = {
+        "chapter": {"title": "章名", "intro": "兩三句開場"},
+        "locations": {"new_place": "新地點名稱"},
+        "npcs": {"new_person": {"name": "姓名", "desc": "一句描述", "trust": 30, "home": "new_place",
+                                "refuse": "他拒絕玩家時的一句話"}},
+        "facts": {"new_fact": "玩家得知的一件事"},
+        "actions": [{"id": "new_action", "name": "選項文字，15 字內", "kind": "quest", "at": "new_place",
+                     "stat": stat, "difficulty": level, "weight": 3, "once": True, "keywords": ["關鍵詞"],
+                     "success": {"text": "成功時發生的事", "stat": {stat: 1}, "fact": ["new_fact"]},
+                     "fail": {"text": "失敗時發生的事", "stat": {stat: -1}}}],
+        "events": [{"text": "突發小事", "effects": {"stat": {stat: -1}}}],
+    }
+    history = summary.render(g, s, save.log).split("## ")[-2:]
+    table = lambda rows: "\n".join(f"- {k}：{x}" for k, x in rows)
+    secret = "這個題材有謎底而你不知道：不可新增線索，不可寫出任何指向特定人物的內容。\n- " if g.has_secret else ""
+    again = f"""
+
+# 上一次的草稿不合格，請修正後重新輸出整份
+錯誤：{failed['error']}
+草稿：{json.dumps(failed['draft'], ensure_ascii=False)}""" if failed else ""
+    return f"""你是正體中文（台灣用語）文字 RPG 的編劇。依玩家走過的路，寫第 {number} 章。只輸出一份 JSON，不要其他文字。
+
+# 格式（locations、npcs、facts、events 可省略）
+{json.dumps(example, ensure_ascii=False)}
+
+# 規則
+- {secret}寫 4 到 6 個行動，彼此 kind 不同；至少 2 個延續玩家做過的選擇、結識或得罪過的人。
+- 新代號用英文小寫與底線，以 c{number}_ 開頭。只能新增，不能重複使用現有代號當新代號。
+- 每個行動都要有 id、name、kind、at、stat、difficulty、weight（1 到 5）、success、fail。
+- 找現有或新增的人辦事時加上 "npc": "人物代號" 與 "ask": 10 到 30，效果可用 "trust": {{"*": 5}}。
+- 好處上限：每項 stat +{limits['stat']}、trust +{limits['trust']}、item +{limits['item']}。代價可用負數。多數行動只改變一兩項。
+- 不可與已發生的事矛盾，不可替玩家決定立場，不要提到遊戲機制。
+
+# 現有代號
+數值：
+{table((k, d['name']) for k, d in g.stats.items())}
+難度：{'、'.join(g.checks['difficulty'])}
+地點：
+{table(g.locations.items())}
+人物：
+{table((k, f"{n['name']}，在{g.locations[n['home']]}，{g.labels['trust']} {s['relations'][k]}。{n['desc']}") for k, n in g.npcs.items())}
+物品：
+{table((k, i['name']) for k, i in g.items.items())}
+已用過的行動代號：{'、'.join(g.actions)}
+
+# 背景與文風
+{g.meta['opening']}
+{style}
+
+# 目前狀態
+主角 {s['player']}，在{g.locations[s['location']]}。{'、'.join(f"{d['name']} {s['stats'][k]}/{d['max']}" for k, d in g.stats.items())}
+得知的事：{'；'.join([*s['clues'].values(), *s['facts'].values()]) or '無'}
+
+# 最近經過
+{chr(10).join(history)}
+{(chr(10) * 2).join(earlier[-3:])}{again}"""

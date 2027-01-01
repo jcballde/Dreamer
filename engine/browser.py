@@ -33,7 +33,7 @@ def _run(command: str, body: dict):
         return {"genres": api.home()["genres"]}
     if command != "new":
         _restore(body["save"], body["files"])
-    if command in ("new", "act", "use", "guess"):
+    if command in ("new", "act", "use", "guess", "expand"):
         view = getattr(api, command)(body)
         return {"view": view, "files": _collect(view["save"])}
     save = Save.load(body["save"])
@@ -45,6 +45,9 @@ def _run(command: str, body: dict):
         g = save.state["genre"]
         return {"prompt": api.narration_prompt(save, body["id"], _doc(g, "style"),
                                                _doc(g, "rules"), body["earlier"])}
+    if command == "draft":
+        return {"prompt": api.expand_prompt(save, _doc(save.state["genre"], "style"), body["earlier"],
+                                            body.get("failed"))}
     raise GameError("不支援的請求。")
 
 

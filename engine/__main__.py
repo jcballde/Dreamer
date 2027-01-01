@@ -27,13 +27,18 @@ def show_options(save, genre):
         return
     candidates = "、".join(c["name"] for c in genre.candidates)
     if s["phase"] == "guess":
+        if not genre.has_secret:
+            print(f"\n故事告一段落。輸入 guess <存檔名> none 即可{genre.labels['guess']}，寫下結局。")
+            return
         print(f"\n回合已用完，請做最後的{genre.labels['guess']}（只有一次）：{candidates}；放棄請輸入 none")
         return
     print(f"\n〔第 {s['turn'] + 1}/{genre.total_turns} 回合｜{genre.locations[s['location']]}〕")
     for i, key in enumerate(s["options"], 1):
         print(f"{i}. {genre.actions[key]['name']}{rules.tag(genre.actions[key], s, genre)}")
     print("或直接輸入你想做的事。")
-    if turns.can_guess(s, genre):
+    if turns.can_guess(s, genre) and not genre.has_secret:
+        print(f"（隨時可以{genre.labels['guess']}，寫下結局：guess <存檔名> none）")
+    elif turns.can_guess(s, genre):
         print(f"（已可{genre.labels['guess']}，只有一次，且會直接進入結局：{candidates}）")
 
 
@@ -62,7 +67,8 @@ def show_status(save, genre):
     print("人物：")
     for k, n in genre.npcs.items():
         print(f"  ・{n['name']}（{label['trust']} {s['relations'][k]}）{n['desc']}")
-    print(f"{label['clue']}：" + ("" if s["clues"] else "無"))
+    if genre.has_secret:
+        print(f"{label['clue']}：" + ("" if s["clues"] else "無"))
     for k, text in s["clues"].items():
         print(f"  ・【{genre.clues[k]['name']}】{text}")
     print(f"{label['fact']}：" + ("" if s["facts"] else "無"))
@@ -73,7 +79,7 @@ def show_status(save, genre):
 def cmd_genres(_):
     for name in genres.names():
         g = genres.load(name)
-        print(f"{name}：{g.meta['name']}（{g.total_turns} 回合，{'開放世界' if g.open else '完整劇本'}）")
+        print(f"{name}：{g.meta['name']}（{g.total_turns} 回合，{g.style_name}）")
 
 
 def cmd_ui(args):
@@ -111,11 +117,12 @@ def cmd_expand(args):
 
 def cmd_check(args):
     g = genres.load(args.genre)
-    print(f"{g.meta['name']}：格式檢查通過（{'開放世界' if g.open else '完整劇本'}，{g.total_turns} 回合）")
+    print(f"{g.meta['name']}：格式檢查通過（{g.style_name}，{g.total_turns} 回合）")
     report = audit.simulate(g)
     r = report["results"]
     print(f"行動結果：成功 {r['success']:.0%}、失敗 {r['fail']:.0%}、遭拒 {r['refuse']:.0%}")
-    print("線索取得率：" + "、".join(f"{k} {v:.0%}" for k, v in report["clues"].items()))
+    if g.has_secret:
+        print("線索取得率：" + "、".join(f"{k} {v:.0%}" for k, v in report["clues"].items()))
     if report["solved"]:
         print(f"可判斷出答案：亂選 {report['solved']['random']:.0%}、認真查 {report['solved']['focused']:.0%}")
     found = audit.problems(report)

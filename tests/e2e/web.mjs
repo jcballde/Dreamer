@@ -9,6 +9,10 @@ const [shots] = process.argv.slice(2);
 const pyodide = new URL("../../dist/pyodide", import.meta.url).pathname;
 const html = readFileSync(new URL("../../dist/index.html", import.meta.url), "utf8");
 const store = new Map(), leases = new Map(), pages = [], errors = [], prompts = [];
+let drafts = 0;
+const DRAFT = { chapter: { title: "故人來訪", intro: "茶棚外停了一匹瘦馬。" }, locations: { c2_dock: "舊碼頭" },
+  actions: [{ id: "c2_row", name: "到舊碼頭會故人", kind: "quest", at: "c2_dock", stat: "wit", difficulty: "易", weight: 5, once: true,
+    success: { text: "你們對坐無言。", stat: { fame: 1 } }, fail: { text: "他沒有來。", stat: { qi: -1 } } }] };
 let failWrites = false, askMode = "ok";
 
 const mock = () => {
@@ -41,6 +45,7 @@ async function device(options, init) {
   await context.exposeFunction("__ask", async (prompt, json) => {
     prompts.push(prompt);
     if (askMode !== "ok") return { code: askMode };
+    if (json && prompt.includes("編劇")) return ++drafts === 1 ? { chapter: { title: "壞草稿", intro: "x" }, actions: [{ id: "c2_x" }] } : DRAFT;
     return json ? { action: "improv_talk" } : { text: `【Claude 敘事 ${prompts.length}】風雪拍打著窗櫺。` };
   });
   await context.route("https://game.test/", r => r.fulfill({ contentType: "text/html", body: html }));
@@ -107,6 +112,22 @@ assert.match(await pc.textContent("#story"), /真相/);
 await pc.click("#back"); await pc.click("#saves button >> text=刪除"); await pc.click("#ask-yes");
 await pc.waitForFunction(() => document.getElementById("saves-box").hidden);
 assert.equal(store.size, 0);
+// 開放世界：沒有指認；章末請 Claude 續寫，第一份不合格會自動修正一次；可隨時收山
+const at = await phone.evaluate(() => (location.hash = "", document.getElementById("genre").options[0].value));
+assert.equal(at, "jianghu");
+await phone.waitForSelector("#start:visible"); await phone.selectOption("#genre", "jianghu"); await phone.click("#start");
+await phone.waitForSelector("#options button");
+assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /臨江城/);
+for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
+if (shots) await phone.screenshot({ path: join(shots, "web-grow.png") });
+await phone.click("#grow button");
+await phone.waitForFunction(() => document.getElementById("story").textContent.includes("故人來訪"));
+assert.equal(drafts, 2); assert.equal(await phone.textContent("#grow"), ""); assert.match(await phone.textContent("#story"), /Claude 敘事/);
+await idle(phone);
+for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
+await phone.click("#accuse button"); await phone.click("#ask-yes");
+await phone.waitForFunction(() => document.getElementById("progress").textContent === "已結束");
+assert.doesNotMatch(await phone.textContent("#story"), /真相/);
 assert(!prompts.some(p => p.includes("下手的是")), "提示詞洩漏真相");
 // 沒有 Claude 敘事的環境（手機 App）仍可玩
 const app = await device({ viewport: { width: 390, height: 800 } }, () => { window.__noAsk = true; });

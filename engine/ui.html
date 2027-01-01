@@ -38,6 +38,8 @@ ul { list-style: none; padding: 0; }
 #home h1 { font-size: 26px; }
 #home h2 { font-size: 16px; margin-bottom: 10px; }
 #saves { display: grid; gap: 8px; }
+#grow:not(:empty) { display: grid; gap: 4px; margin-bottom: 10px; }
+#grow p { margin: 0; }
 #saves button { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: 12px; }
 form.new { display: grid; gap: 12px; }
 #game { height: 100dvh; display: grid; grid-template: auto 1fr / 1fr 300px; }
@@ -113,6 +115,7 @@ aside li { font-size: 14px; line-height: 1.6; margin-bottom: 8px; }
     <div id="controls">
       <p id="error" role="alert"></p>
       <p id="ai" class="dim" role="status"></p>
+      <div id="grow"></div>
       <div id="options"></div>
       <form id="free"><input id="text" maxlength="500" placeholder="或輸入你想做的事" aria-label="自由輸入" autocomplete="off"><button class="primary">送出</button></form>
       <div id="accuse"></div>
@@ -293,6 +296,10 @@ async function cloudBackend(bundle) {
     },
     watch(changed) { notify = changed; },
     stale: g => cloud && docs?.some(d => d.id === g.save && d.seq > g.seq),
+    async draft(g, earlier, failed) {
+      const { prompt } = run("draft", { save: g.save, files: (await read(g.save)).files, earlier, failed });
+      return ask.json(prompt, { cache: false });
+    },
     async route(g, text) {
       const { prompt } = run("route", { save: g.save, files: (await read(g.save)).files, text });
       return (await ask.json(prompt, { modelTier: "quick", cache: false }))?.action;
@@ -355,7 +362,7 @@ function render(g) {
   game = g;
   $("home").hidden = true; $("game").hidden = false;
   document.title = g.title; $("title").textContent = g.title;
-  $("progress").textContent = g.phase === "play" ? `第 ${g.turn + 1}/${g.total} 回合・${g.location}` : g.phase === "guess" ? "最後決定" : "已結束";
+  $("progress").textContent = g.phase === "play" ? `第 ${g.turn + 1}/${g.total} 回合・${g.location}` : g.phase === "guess" ? (g.has_secret ? "最後決定" : "告一段落") : "已結束";
   $("ai").textContent = "";
   const story = [el("p", "body", g.opening), ...g.history.map(entry)];
   if (g.ending) story.push(el("section", "chapter", null, el("h2", "", "結局"), el("p", "body", g.ending)));
@@ -376,18 +383,22 @@ function render(g) {
       ...g.candidates.map(c => btn(c, ask(`${g.labels.guess}「${c}」`, c))),
       btn("放棄", ask(`放棄${g.labels.guess}`, "none")));
   }
+  if (g.can_end && !g.has_secret) $("accuse").append(btn(`${g.labels.guess}，寫下結局`, async () =>
+    await confirmBox(`現在${g.labels.guess}？這一局會就此結束，依你的經歷寫下結局。`) && send("guess", { target: "none" })));
+  offerChapter();
   if (g.phase === "over") $("accuse").append(btn("回到首頁", () => location.hash = "", "primary"));
 
-  $("side").replaceChildren(
+  $("side").replaceChildren(...[
     block(g.player, g.stats.map(s => {
       const fill = el("i"); fill.style.width = `${(s.value - s.min) / (s.max - s.min) * 100}%`;
       return el("li", "stat", null, el("span", "", s.name), el("span", "bar", null, fill), el("b", "", `${s.value}/${s.max}`));
     })),
-    block(g.labels.clue, g.clues.map(c => el("li", "", null, el("strong", "", c.name), el("div", "", c.text)))),
+    g.has_secret && block(g.labels.clue, g.clues.map(c => el("li", "", null, el("strong", "", c.name), el("div", "", c.text)))),
     block(g.labels.fact, g.facts.map(f => el("li", "", f))),
     block("人物", g.npcs.map(n => el("li", "", null, el("strong", "", n.name), el("span", "dim", `　${g.labels.trust} ${n.trust}`), el("div", "", n.desc)))),
     block("物品", g.items.map(i => el("li", "item", null, el("span", "", `${i.name} ×${i.count}`, el("div", "dim", i.desc)),
-      i.usable && g.phase === "play" && btn("使用", () => send("use", { item: i.name }))))));
+      i.usable && g.phase === "play" && btn("使用", () => send("use", { item: i.name }))))),
+    !g.has_secret && block("去處", g.places.map(p => el("li", p === g.location ? "" : "dim", p === g.location ? `${p}（你在這裡）` : p)))].filter(Boolean));
 }
 
 async function open(name, message = "") {
@@ -397,17 +408,48 @@ async function open(name, message = "") {
 const MODEL_TROUBLE = { rate_limited: "Claude 用量已達上限或太頻繁，先顯示簡短版。", refused: "Claude 沒有描寫這一回合，先顯示簡短版。",
   session_expired: "請重新登入 Claude。" };
 const GONE = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
-let writing = null;
+let writing = null, telling = null;
 function aiOn() { return !!backend.ask && $("ai-on").checked; }
 function aiFailed(e) {
   if (e?.code === "cancelled") return;
   if (GONE.includes(e?.code)) { backend.ask = null; $("ai-box").hidden = true; $("ai").textContent = "這裡不能使用 Claude 敘事，改用簡短版。手機請用瀏覽器開啟，App 內尚未支援。"; }
   else $("ai").textContent = MODEL_TROUBLE[e?.code] ?? "Claude 敘事中斷，先顯示簡短版。";
 }
+// 每章開頭，玩家可以請 Claude 依自己的經歷改寫或續寫這一章；引擎會檢查過才收下
+function offerChapter() {
+  const g = game;
+  $("grow").replaceChildren();
+  if (!g.expand || !backend.draft || !aiOn()) return;
+  $("grow").append(btn(`請 Claude 依你的經歷寫第 ${g.expand} 章`, writeChapter),
+    el("p", "dim", g.phase === "guess" ? "約需一分鐘，會用到你的 Claude 額度。" : "約需一分鐘，會用到你的 Claude 額度。也可以直接行動，照原本的章節走。"));
+}
+async function writeChapter() {
+  if (busy) return;
+  busy = true; lock(true);
+  await telling;  // 先讓上一回合的敘事寫完
+  const g = game, here = () => game === g;
+  let failed = null;
+  $("error").textContent = ""; $("ai").textContent = "Claude 正在構思下一章…";
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {  // 不合規則時只補救一次
+      const draft = await backend.draft(g, stories(g).slice(-3), failed);
+      try {
+        const next = await backend.send("expand", { save: g.save, seq: g.seq, draft });
+        next.story = g.story;
+        if (here()) render(next);
+        return;
+      } catch (e) { failed = { error: e.message, draft }; }
+    }
+    if (here()) $("ai").textContent = `這次寫的章節沒有通過引擎檢查，進度沒有改變，可以再試一次。（${failed.error}）`;
+  } catch (e) {
+    if (here()) { aiFailed(e); if (!GONE.includes(e?.code)) $("ai").textContent = e?.code === "rate_limited" ? "Claude 用量已達上限或太頻繁，請稍後再寫下一章。" : "下一章沒有寫成，進度沒有改變，可以再試一次。"; offerChapter(); }
+  } finally { busy = false; lock(false); }
+}
+const stories = (g, before = Infinity) => Object.entries(g.story ?? {}).map(([id, text]) => [+id, text]).filter(([id]) => id < before).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const lastTurn = () => game?.history.findLast(h => h.type === "turn");
 function offerStory() {
   const h = lastTurn();
-  if (h && backend.ask && !game.story?.[h.id] && game.phase !== "over") $("ai").replaceChildren(btn("請 Claude 描寫上一回合", tell));
+  if (h && backend.ask && !game.story?.[h.id] && game.phase !== "over") $("ai").replaceChildren(btn("請 Claude 描寫上一回合", () => { telling = tell(); }));
 }
 async function tell() {
   const g = game, h = lastTurn(), body = h && document.querySelector(`.body[data-id="${h.id}"]`);
@@ -415,7 +457,7 @@ async function tell() {
   writing?.abort();
   const ctl = writing = new AbortController(), here = () => game?.save === g.save;
   $("ai").replaceChildren("Claude 正在描寫…　", btn("略過", () => ctl.abort()));
-  const earlier = Object.entries(g.story ?? {}).map(([id, text]) => [+id, text]).filter(([id]) => id < h.id).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const earlier = stories(g, h.id);
   let failure = null;
   try {
     const text = await backend.narrate(g, h.id, earlier.slice(-3), t => { body.textContent = t; }, ctl.signal);
@@ -448,7 +490,7 @@ async function send(command, body) {
     const note = $("ai").textContent;
     panel(false); render(g);
     if (!backend.ask && body.text) $("ai").textContent = note;
-    if (command === "act" && aiOn()) tell();
+    if (command === "act" && aiOn()) telling = tell();
   } catch (e) { if (game === from) await open(from.save, e.message); }
   finally { busy = false; lock(false); }
 }

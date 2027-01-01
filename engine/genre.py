@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent / "genres"
 FILES = ("genre", "stats", "checks", "content", "secrets")
 EFFECTS = {"text", "stat", "item", "trust", "flag", "clue", "fact"}
 CONDITIONS = {"chapter_min", "chapter_max", "flags", "no_flags", "items", "clues", "facts",
-              "min_stats", "min_clues", "guess"}
+              "min_stats", "max_stats", "min_clues", "guess", "here", "not_here"}
 ACTION_KEYS = {"id", "name", "kind", "npc", "each_npc", "at", "stat", "difficulty", "weight", "once",
                "free", "ask", "min_trust", "cost", "keywords", "when", "success", "fail"}
 
@@ -18,14 +18,14 @@ def names() -> list[str]:
     return sorted(p.parent.name for p in ROOT.glob("*/genre.toml"))
 
 
-def _fill(value, name: str):
-    """把 {npc} 換成 NPC 名字。"""
+def _fill(value, npc: dict):
+    """把 {npc} 換成 NPC 名字、{home} 換成他所在的地點。"""
     if isinstance(value, str):
-        return value.replace("{npc}", name)
+        return value.replace("{npc}", npc["name"]).replace("{home}", npc["home"])
     if isinstance(value, dict):
-        return {k: _fill(v, name) for k, v in value.items()}
+        return {k: _fill(v, npc) for k, v in value.items()}
     if isinstance(value, list):
-        return [_fill(v, name) for v in value]
+        return [_fill(v, npc) for v in value]
     return value
 
 
@@ -44,11 +44,12 @@ class Genre:
                 expansion.merge(content, deepcopy(entry), self)
             self.evidence = data["secrets"].get("evidence", {})
             self.labels, self.stats = self.meta["labels"], data["stats"]
-            self.npcs, self.items = content["npcs"], content.get("items", {})
+            self.npcs = {k: {"home": self.meta["start_location"]} | n for k, n in content["npcs"].items()}
+            self.items = content.get("items", {})
             self.locations, self.facts = content["locations"], content.get("facts", {})
             self.chapters, self.endings = content["chapters"], content["endings"]
             self.events = content.get("events", [])
-            self.clues, self.candidates = data["secrets"]["clues"], data["secrets"]["candidates"]
+            self.clues, self.candidates = data["secrets"].get("clues", {}), data["secrets"].get("candidates", [])
             self.actions = {}
             for action in content["actions"]:
                 for one in self._expand(action):
@@ -56,18 +57,27 @@ class Genre:
                         raise GameError(f"題材包「{self.id}」行動代號重複：{one['id']}")
                     self.actions[one["id"]] = one
             self._validate()
-        except (KeyError, TypeError) as e:
+        except (KeyError, TypeError, AttributeError, ValueError) as e:
             raise GameError(f"題材包「{self.id}」欄位缺漏或型別錯誤：{e}") from None
 
     def _expand(self, action):
         if not action.get("each_npc"):
             return [action]
-        return [_fill(action, n["name"]) | {"id": f"{action['id']}_{k}", "npc": k}
+        return [_fill(action, n) | {"id": f"{action['id']}_{k}", "npc": k}
                 for k, n in self.npcs.items()]
 
     @property
     def open(self) -> bool:
         return self.meta["story"] == "open"
+
+    @property
+    def has_secret(self) -> bool:
+        """有沒有要玩家找出的隱藏答案。"""
+        return bool(self.candidates)
+
+    @property
+    def style_name(self) -> str:
+        return "完整劇本" if not self.open else "可續寫的謎題" if self.has_secret else "開放世界"
 
     @property
     def total_turns(self) -> int:
@@ -96,6 +106,8 @@ class Genre:
     def _when(self, where, w):
         self._refs(where, w, CONDITIONS, "條件欄位")
         self._refs(where, w.get("min_stats", {}), self.stats, "數值")
+        self._refs(where, w.get("max_stats", {}), self.stats, "數值")
+        self._refs(where, w.get("here", []) + w.get("not_here", []), self.locations, "地點")
         self._refs(where, w.get("items", []), self.items, "物品")
         self._refs(where, w.get("clues", []), self.clues, "clue")
         self._refs(where, w.get("facts", []), self.facts, "fact")
@@ -117,6 +129,7 @@ class Genre:
             self._effects(f"數值 {k}", s.get("on_min", {}))
         for k, n in self.npcs.items():
             self._refs(f"NPC {k}", n.get("rivals", []), self.npcs, "NPC")
+            self._refs(f"NPC {k}", [n["home"]], self.locations, "地點")
             self._need({"name", "desc", "trust", "refuse"} <= set(n), f"NPC {k} 欄位不完整")
         for k, i in self.items.items():
             self._refs(f"物品 {k}", i.get("bonus", {}), self.stats, "數值")
@@ -169,6 +182,9 @@ class Genre:
             self._when(f"結局 {e['title']}", e.get("when", {}))
         self._need(not self.endings[-1].get("when"), "最後一個結局不可設條件，作為保底")
 
+        if self.open and not self.candidates:
+            self._need(not self.clues, "沒有隱藏設定候選，就不能有 clue")
+            return
         self._need(len(self.candidates) >= 2, "隱藏設定至少要有 2 個候選")
         for k, clue in self.clues.items():
             for c in self.candidates:

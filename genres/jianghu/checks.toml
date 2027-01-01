@@ -1,0 +1,46 @@
+# 2d10 ＋ 數值 ＋ 物品加值 >= 難度
+mode = "over"
+dice = "2d10"
+
+[difficulty]
+"易" = 13
+"中" = 16
+"難" = 18
+
+[[tiers]]
+label = "大成功"
+min_margin = 7
+outcome = "success"
+text = "這一手乾淨俐落，旁人看在眼裡。"
+effects = { stat = { fame = 1 } }
+
+[[tiers]]
+label = "成功"
+min_margin = 0
+outcome = "success"
+
+[[tiers]]
+label = "勉強成功"
+min_margin = -2
+outcome = "success"
+text = "只是牽動了內息，胸口一陣悶痛。"
+effects = { stat = { hp = -1 } }
+
+[[tiers]]
+label = "失敗"
+min_margin = -8
+outcome = "fail"
+
+[[tiers]]
+label = "大失敗"
+outcome = "fail"
+text = "你還因此露了破綻。"
+effects = { stat = { hp = -2, fame = -1 } }
+
+# 拒絕機率 = base + 要求輕重(ask) - 信任，夾在 min 與 max 之間
+[refusal]
+base = 50
+min = 5
+max = 90
+rival_ratio = 0.5
+effects = { trust = { "*" = -2 } }

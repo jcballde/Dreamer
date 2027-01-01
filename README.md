@@ -29,7 +29,8 @@ python3 -m engine play 我的存檔
 
 - **登入與同步**：用 claude.ai 帳號登入，存檔放在該帳號的私人空間，每一步都會存檔並同步到其他裝置。同一份存檔被另一台裝置使用時，會先擋下較慢的那一台。
 - **Claude 敘事**：使用玩家自己的 Claude 方案額度，不需要 API 金鑰。Claude 只描寫引擎已判定的結果，並把自由輸入對應到行動；用不了時改顯示簡短版，遊戲照常。
-- **限制**：需要網路；Claude 手機 App 內不能使用 Claude 敘事，請改用手機瀏覽器。網頁版沒有逐章加寫，也不會讀寫本機的 `saves/`。
+- **續寫章節**：開放世界每章開頭可以請 Claude 依玩家走向寫下一章，引擎檢查過才收下；不合格會請 Claude 修正一次，再不行就維持原章節。
+- **限制**：需要網路；Claude 手機 App 內不能使用 Claude 敘事，請改用手機瀏覽器。網頁版不會讀寫本機的 `saves/`。
 
 更新步驟：`npm pack pyodide@314.0.8` 並解開，執行 `python3 tools/build_web.py <解開的 package 資料夾>` 產生 `dist/`，再請 Claude 更新 artifact（需宣告 `db`、`user`、`sample`）。
 端對端測試：`node tests/e2e/web.mjs`。
@@ -38,10 +39,12 @@ python3 -m engine play 我的存檔
 
 | `story` | 適合 | 行為 |
 |---|---|---|
-| `open` 開放世界 | 武俠、奇幻、冒險 | 每章結束後可用 `expand` 加寫下一章；不加寫就照原章節走 |
+| `open` 開放世界 | 武俠、奇幻、冒險（例：`jianghu`） | 每章結束後可用 `expand` 加寫下一章；不加寫就照原章節走 |
 | `scripted` 完整劇本 | 推理、偵探、懸疑 | 開局前必須完整，引擎拒絕加寫，並額外檢查可解性 |
 
-兩種類型的隱藏設定都在開局封存。開局時整份題材包也會存進存檔，之後改題材包不影響進行中的局。
+`open` 的題材可以不設隱藏設定：`secrets.toml` 不填候選，就沒有線索與指認，玩家完成 `guess_from_turn` 回合後可用 `guess <存檔名> none` 隨時收尾。
+
+隱藏設定在開局封存。開局時整份題材包也會存進存檔，之後改題材包不影響進行中的局。
 
 類型由題材包作者填寫；引擎不懂題材，不會判斷你填得對不對。
 
@@ -77,6 +80,7 @@ python3 -m engine play 我的存檔
 - `mode = "over"`：骰值＋數值要達到難度；`mode = "under"`：骰值要低於或等於數值＋修正。
 - 行動：`once` 成功後不再出現；`free` 只供自由輸入；`ask` 是要求的輕重，越高越容易被拒；`min_trust` 是信任門檻；`each_npc` 會替每位 NPC 各產生一個。
 - 效果：`stat`、`item`、`trust`（`"*"` 代表該行動的 NPC）、`flag`、`clue`、`fact`。數量可寫整數或骰式。
-- 條件（`when`）：`chapter_min`、`chapter_max`、`flags`、`no_flags`、`items`、`clues`、`facts`、`min_stats`、`min_clues`、`guess`。
+- 條件（`when`）：`chapter_min`、`chapter_max`、`flags`、`no_flags`、`items`、`clues`、`facts`、`min_stats`、`max_stats`、`min_clues`、`guess`，以及 `here`、`not_here`（目前所在地點）。
+- 地點：行動的 `at` 是做了之後人在哪裡；要限定「在當地才能做」，用 `when = { here = ["代號"] }`。NPC 可填 `home`，`each_npc` 的行動可用 `{home}` 代入。
 
 載入時會檢查引用是否存在、是否保證有 3 個選項、謎題是否有解。`python3 -m engine check <名稱>` 會再模擬 300 局，檢查線索拿不拿得到、是否太難或太簡單。

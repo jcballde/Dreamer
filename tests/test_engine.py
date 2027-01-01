@@ -41,15 +41,15 @@ class Base(unittest.TestCase):
 
 
 class FullGame(Base):
-    def test_every_genre_plays_20_turns_from_cli(self):
+    def test_every_genre_plays_through_from_cli(self):
         for name in genres.names():
             g = genres.load(name)
             with self.subTest(name):
-                self.assertEqual(g.total_turns, 20)
+                self.assertGreaterEqual(g.total_turns, 20)
                 code, out = self.cli("new", name, name)
                 self.assertEqual(code, 0, out)
                 truths = [c["truth"] for c in g.candidates]
-                for turn in range(1, 21):
+                for turn in range(1, g.total_turns + 1):
                     self.assertIn("1. ", out)
                     self.assertIn("3. ", out)
                     args = [str(turn % 3 + 1)] if turn % 4 else ["--text", "我想試試別的辦法"]
@@ -59,9 +59,10 @@ class FullGame(Base):
                     summary = (self.root / name / "summary.md").read_text()
                     self.assertEqual(summary.count("## 第"), turn // 5)
                 self.assertEqual(self.cli("act", name, "1")[0], 1)
-                code, out = self.cli("guess", name, g.candidates[0]["name"])
+                code, out = self.cli("guess", name, g.candidates[0]["name"] if g.has_secret else "none")
                 self.assertEqual(code, 0, out)
-                self.assertTrue(any(t in out for t in truths))
+                self.assertEqual(any(t in out for t in truths), g.has_secret)
+                self.assertEqual("真相" in out, g.has_secret)
                 self.assertIn("## 結局", self.cli("summary", name)[1])
                 self.assertEqual(self.cli("guess", name, "none")[0], 1)
 
@@ -74,7 +75,7 @@ class FullGame(Base):
                 save = Save(f"x{n}", st.create(g, "測試"), secrets.draw(g, str(n)), "", [])
                 before = json.dumps(save.sealed)
                 turns.start(save, g)
-                for _ in range(20):
+                for _ in range(g.total_turns):
                     self.assertEqual(len(set(save.state["options"])), 3)
                     pool = rules.available(save.state, g)
                     action = pick.choice(pool) if n % 2 else g.actions[pick.choice(save.state["options"])]
@@ -370,6 +371,93 @@ class Browser(Base):
         with self.assertRaises(GameError):
             api.narration_prompt(Save.load(save) if (self.root / save / "state.json").exists() else
                                  self.new()[0], 999, "", "", [])
+
+
+class OpenWorld(Base):
+    """沒有謎底、依地點行動的題材，以及由 Claude 續寫章節。"""
+    DRAFT = {
+        "chapter": {"title": "新章", "intro": "新的開場"},
+        "locations": {"c2_dock": "碼頭"},
+        "npcs": {"c2_fu": {"name": "阿福", "desc": "船夫", "trust": 30, "home": "c2_dock", "refuse": "他搖頭。"}},
+        "actions": [{"id": "c2_row", "name": "學划船", "kind": "quest", "at": "c2_dock", "stat": "agility",
+                     "difficulty": "中", "weight": 5, "once": True, "npc": "c2_fu", "ask": 10,
+                     "success": {"text": "船動了。", "stat": {"agility": 1}, "trust": {"*": 5}},
+                     "fail": {"text": "你落水了。", "stat": {"hp": -1}}}]}
+
+    def chapter_end(self):
+        save, g = self.new("jianghu")
+        for _ in range(5):
+            turns.act(save, g, g.actions["rest"])
+        save.write()
+        return save
+
+    def test_actions_follow_location(self):
+        save, g = self.new("jianghu")
+        ids = lambda: {a["id"] for a in rules.available(save.state, g)}
+        self.assertIn("town_work", ids())
+        self.assertIn("chat_mo", ids())
+        self.assertFalse(ids() & {"go_town", "city_horse", "chat_gu"})
+        turns.act(save, g, turns.match("我要去臨江城", save.state, g))
+        self.assertEqual(save.state["location"], "city")
+        self.assertIn("chat_qin", ids())
+        self.assertFalse(ids() & {"town_work", "chat_mo", "go_city"})
+
+    def test_can_retire_without_mystery(self):
+        save, g = self.new("jianghu")
+        self.assertFalse(api.view(save)["has_secret"])
+        with self.assertRaises(GameError):
+            turns.guess(save, g, "none")
+        for _ in range(g.meta["guess_from_turn"]):
+            turns.act(save, g, g.actions["rest"])
+        self.assertTrue(api.view(save)["can_end"])
+        with self.assertRaises(GameError):
+            turns.guess(save, g, "老莫")
+        self.assertNotIn("真相", turns.guess(save, g, "none")["text"])
+
+    def test_chapter_from_json(self):
+        save = self.chapter_end()
+        prompt = api.expand_prompt(save, "文風", ["前文"])
+        self.assertIn("第 2 章", prompt)
+        self.assertIn("bounty", prompt)
+        view = api.expand({"save": "t", "seq": save.state["seq"], "draft": self.DRAFT})
+        self.assertIsNone(view["expand"])
+        self.assertIn("碼頭", view["places"])
+        again = Save.load("t")
+        turns.act(again, again.genre, again.genre.actions["c2_row"])
+        self.assertEqual(again.state["location"], "c2_dock")
+        self.assertIn("chat_c2_fu", {a["id"] for a in rules.available(again.state, again.genre)})
+
+    def test_bad_json_changes_nothing(self):
+        save = self.chapter_end()
+        before = (save.dir / "state.json").read_bytes(), (save.dir / "script.json").read_bytes()
+        def bad(**kw):
+            return json.loads(json.dumps(self.DRAFT)) | kw
+        action = self.DRAFT["actions"][0]
+        for draft in (None, [], "x", 3, bad(chapter={"title": 1, "intro": "x"}), bad(actions=["x"]),
+                      bad(locations={"c2_dock": 5}), bad(locations=[]), bad(facts={"f": "長" * 13000}),
+                      bad(actions=[action | {"name": None}]), bad(actions=[action | {"weight": "3"}]),
+                      bad(actions=[action | {"success": {"text": "好", "stat": {"arm": None}}}]),
+                      bad(actions=[action | {"success": {"text": "好", "stat": {"arm": 1.5}}}]),
+                      bad(actions=[action | {"ask": "高"}]), bad(actions=[action | {"when": {"chapter_min": "2"}}]),
+                      bad(npcs={"c2_fu": self.DRAFT["npcs"]["c2_fu"] | {"home": "nowhere"}})):
+            with self.assertRaises(GameError, msg=str(draft)[:200]):
+                api.expand({"save": "t", "seq": save.state["seq"], "draft": draft})
+            self.assertEqual(before, ((save.dir / "state.json").read_bytes(), (save.dir / "script.json").read_bytes()))
+
+    def test_longest_game_fits_cloud_document(self):
+        save, g = self.new("jianghu")
+        rng, chapters = random.Random(1), 1
+        while save.state["phase"] != "over" and save.state["turn"] < 60:
+            if number := turns.next_chapter(save.state, save.genre):
+                draft = json.loads(json.dumps(self.DRAFT).replace("c2_", f"c{number}_"))
+                draft["facts"] = {f"c{number}_pad": "字" * 4000}
+                turns.expand(save, save.genre, draft)
+                chapters = number
+            turns.act(save, save.genre, save.genre.actions[rng.choice(save.state["options"])])
+        save.write()
+        self.assertEqual(chapters, 12)
+        size = sum((save.dir / f).stat().st_size for f in Save.FILES)
+        self.assertLess(size * 1.15, 256 * 1024)
 
 
 class Packs(unittest.TestCase):

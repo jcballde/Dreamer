@@ -10,6 +10,9 @@ from . import GameError, dice
 LIMITS = {"max_chapters", "stat", "trust", "item", "bonus"}
 TABLES, LISTS = ("locations", "npcs", "items", "facts"), ("actions", "events")
 GROUPS = ("stat", "trust", "item")
+WORDS = {"id", "name", "kind", "at", "npc", "difficulty", "text", "title", "intro", "desc", "refuse", "home"}
+NUMBERS = {"ask", "min_trust", "weight", "chapter_min", "chapter_max", "min_clues"}
+MAX_SIZE = 12000
 
 
 def _need(ok, message):
@@ -35,8 +38,25 @@ def _gains(effects: dict, limits: dict, where: str) -> bool:
     return good
 
 
+def _words(value, where="草稿"):
+    """該是文字或整數的欄位，型別都要對。"""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _need(k not in WORDS or isinstance(v, str), f"{where} 的 {k} 必須是文字")
+            _need(k not in NUMBERS or type(v) is int, f"{where} 的 {k} 必須是整數")
+            _words(v, k)
+    elif isinstance(value, list):
+        for v in value:
+            _words(v, where)
+
+
 def inspect(draft: dict, limits: dict):
     """檢查單一章節草稿本身；引用是否存在由題材包檢查負責。"""
+    _need(isinstance(draft, dict), "草稿格式錯誤")
+    _need(len(str(draft)) <= MAX_SIZE, f"內容太長，最多 {MAX_SIZE} 字")
+    _words(draft)
+    for table in ("locations", "facts"):
+        _need(all(isinstance(v, str) for v in draft.get(table, {}).values()), f"{table} 的內容必須是文字")
     allowed = {"chapter", *TABLES, *LISTS}
     _need(set(draft) <= allowed, f"不能包含 {sorted(set(draft) - allowed)}，只能有 {sorted(allowed)}")
     _need(set(draft.get("chapter", {})) == {"title", "intro"}, "chapter 必須剛好有 title 與 intro")

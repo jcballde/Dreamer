@@ -1,0 +1,800 @@
+[locations]
+town = "清溪鎮"
+city = "臨江城"
+mount = "落霞山"
+woods = "黑松林"
+fort = "黑風寨"
+valley = "忘憂谷"
+
+[npcs.mo]
+name = "老莫"
+desc = "清溪鎮的說書人。天南地北的事都知道一點，真真假假。"
+trust = 45
+home = "town"
+refuse = "老莫把醒木一拍：「欲知後事如何，今兒個不說了。」他端起茶碗，不再理你。"
+
+[npcs.gu]
+name = "顧雲松"
+desc = "落霞派掌門。劍法名動一方，收徒極嚴，最看重人品。"
+trust = 30
+home = "mount"
+rivals = ["tu"]
+refuse = "顧雲松微微搖頭：「時候未到，下山去吧。」"
+
+[npcs.qin]
+name = "秦昭"
+desc = "臨江城的捕頭。辦案鐵面無私，手上的懸賞永遠發不完。"
+trust = 35
+home = "city"
+rivals = ["tu"]
+refuse = "秦昭頭也不抬，翻過一頁卷宗：「衙門重地，閒人請回。」"
+
+[npcs.tu]
+name = "屠九娘"
+desc = "黑風寨主。劫富也收過路錢，對自家弟兄極講義氣。"
+trust = 30
+home = "fort"
+rivals = ["qin"]
+refuse = "屠九娘把酒碗往桌上一頓：「憑你也配跟老娘開口？送客！」"
+
+[npcs.ye]
+name = "葉半夏"
+desc = "忘憂谷的醫者。診金隨人給，規矩卻一條也不讓。"
+trust = 35
+home = "valley"
+refuse = "葉半夏把藥簍背上肩：「谷裡的規矩，不行就是不行。」"
+
+[items.salve]
+name = "金創藥"
+desc = "使用後回復氣血"
+use = { text = "你敷上金創藥，傷處一陣清涼。", stat = { hp = "1d4+2" } }
+
+[items.wine]
+name = "女兒紅"
+desc = "使用後回復內力，略傷身"
+use = { text = "酒入喉頭，丹田慢慢熱了起來。", stat = { qi = 4, hp = -1 } }
+
+[items.sword]
+name = "青鋼劍"
+desc = "武藝＋1"
+bonus = { arm = 1 }
+
+[items.manual]
+name = "流雲劍譜"
+desc = "武藝＋1，身法＋1"
+bonus = { arm = 1, agility = 1 }
+
+[items.horse]
+name = "棗紅馬"
+desc = "身法＋1"
+bonus = { agility = 1 }
+
+[items.needle]
+name = "金針"
+desc = "見識＋1"
+bonus = { wit = 1 }
+
+[items.banner]
+name = "黑風令"
+desc = "口才＋1"
+bonus = { speech = 1 }
+
+[facts]
+rumor_valley = "老莫說，忘憂谷的葉半夏醫術通神，只收肯彎腰採藥的人。"
+rumor_sect = "落霞派每隔幾年才開一次山門，顧雲松看人先看他怎麼待弱者。"
+disciple = "你拜入落霞派，成了顧雲松門下弟子。"
+bandit = "你在黑風寨喝了血酒，坐上一把交椅。"
+bounty = "你揭了秦昭的懸賞，答應摸清黑風寨的底細。"
+fort_map = "黑風寨後山有條採藥人走的小徑，夜裡只有兩個人看守。"
+fort_end = "你在黑風寨聚義廳前勝過屠九娘，寨眾散去大半。"
+peace = "你居中說和，黑風寨不再劫窮人，秦昭也撤了海捕文書。"
+healer = "葉半夏把你的名字寫進藥廬的名冊，你算是半個忘憂谷的人了。"
+champion = "你在臨江城的擂台上連勝三場，城裡人都記住了你的名字。"
+convoy = "你押的鏢一路平安，鏢局說往後有活先找你。"
+
+[[chapters]]
+title = "初入江湖"
+intro = "清溪鎮不大，一條街從頭走到尾不過一炷香。茶棚裡有人說書，鐵舖叮叮噹噹，沒有人多看你一眼。"
+
+[[chapters]]
+title = "風起四方"
+intro = "春雨過後，路上的人多了起來。落霞山開了山門，臨江城貼出新的懸賞，黑松林裡又有商隊被劫。"
+effects = { stat = { silver = 2 } }
+
+[[chapters]]
+title = "名字傳開"
+intro = "入夏，茶棚裡開始有人談起你。說的未必都是真的，但總算有人記得你的名字。"
+effects = { item = { salve = 1 } }
+
+[[chapters]]
+title = "各路來客"
+intro = "秋風一起，臨江城擺下擂台，各路人馬都往城裡趕。有人想結交你，也有人想踩著你揚名。"
+effects = { stat = { hp = 3, qi = 3 } }
+
+[[chapters]]
+title = "山雨欲來"
+intro = "入冬前，官府與黑風寨的衝突越鬧越大，落霞派也坐不住了。每個人都在問：你站在哪一邊？"
+
+[[chapters]]
+title = "歲末寒燈"
+intro = "大雪落下，這一年就要過完。清溪鎮的茶棚還亮著燈，桌上替你留了一碗熱茶。"
+effects = { stat = { hp = 3 }, item = { wine = 1 } }
+
+# ---- 趕路 ----
+
+[[actions]]
+id = "go_town"
+name = "前往清溪鎮"
+kind = "travel"
+at = "town"
+weight = 1
+when = { not_here = ["town"] }
+keywords = ["清溪鎮", "去清溪鎮", "前往清溪鎮"]
+success = { text = "你沿著溪水走回清溪鎮，茶棚的炊煙遠遠就看得見。" }
+
+[[actions]]
+id = "go_city"
+name = "前往臨江城"
+kind = "travel"
+at = "city"
+weight = 1
+when = { not_here = ["city"] }
+keywords = ["臨江城", "去臨江城", "前往臨江城"]
+success = { text = "走了大半日，城牆從霧裡浮出來，碼頭上人聲鼎沸。" }
+
+[[actions]]
+id = "go_mount"
+name = "前往落霞山"
+kind = "travel"
+at = "mount"
+weight = 1
+when = { not_here = ["mount"] }
+keywords = ["落霞山", "去落霞山", "前往落霞山"]
+success = { text = "石階一路往上，雲在腳邊散開，遠處傳來練劍的聲音。" }
+
+[[actions]]
+id = "go_woods"
+name = "前往黑松林"
+kind = "travel"
+at = "woods"
+weight = 1
+when = { not_here = ["woods"] }
+keywords = ["黑松林", "去黑松林", "前往黑松林"]
+success = { text = "松林遮住了日頭，地上的車轍忽深忽淺，林子裡靜得不太尋常。" }
+
+[[actions]]
+id = "go_fort"
+name = "前往黑風寨"
+kind = "travel"
+at = "fort"
+weight = 1
+when = { not_here = ["fort"] }
+keywords = ["黑風寨", "去黑風寨", "前往黑風寨"]
+success = { text = "哨塔上有人打量你許久，寨門才吱呀一聲開了條縫。" }
+
+[[actions]]
+id = "go_valley"
+name = "前往忘憂谷"
+kind = "travel"
+at = "valley"
+weight = 1
+when = { not_here = ["valley"] }
+keywords = ["忘憂谷", "去忘憂谷", "前往忘憂谷"]
+success = { text = "你穿過一線天，眼前豁然開朗，滿谷都是藥草的氣味。" }
+
+# ---- 到處都能做 ----
+
+[[actions]]
+id = "rest"
+name = "找個安靜的地方調息"
+kind = "rest"
+weight = 1
+keywords = ["調息", "休息", "打坐", "睡覺", "療傷"]
+success = { text = "你盤膝坐下，讓真氣慢慢走完一個周天。", stat = { hp = 2, qi = 3 } }
+
+[[actions]]
+id = "practice"
+name = "練一趟拳腳"
+kind = "train"
+stat = "arm"
+difficulty = "中"
+weight = 1
+keywords = ["練功", "練拳", "練劍", "練武"]
+success = { text = "一趟拳打完，手腳都活了過來。", stat = { qi = 2, hp = 1 } }
+fail = { text = "你心浮氣躁，扭了手腕。", stat = { hp = -1 } }
+
+[[actions]]
+id = "help"
+name = "幫路上遇到的人一把"
+kind = "deed"
+stat = "wit"
+difficulty = "中"
+weight = 1
+keywords = ["幫忙", "幫助", "救人", "行善"]
+success = { text = "事情不大，對方卻千恩萬謝。", stat = { fame = 1 } }
+fail = { text = "你越幫越忙，對方苦笑著說不必了。", stat = { qi = -1 } }
+
+[[actions]]
+id = "gossip"
+name = "跟旁人打聽近來的江湖事"
+kind = "rumor"
+stat = "speech"
+difficulty = "易"
+weight = 1
+keywords = ["打聽", "消息", "傳聞"]
+success = { text = "你聽了一耳朵的恩怨，順手替人跑了趟腿。", stat = { silver = 1 } }
+fail = { text = "人家看你面生，話說一半就走了。" }
+
+# ---- 人情 ----
+
+[[actions]]
+id = "chat"
+name = "與{npc}把酒閒談"
+kind = "social"
+at = "{home}"
+stat = "speech"
+difficulty = "易"
+weight = 1
+when = { here = ["{home}"] }
+each_npc = true
+ask = 5
+keywords = ["聊天", "閒談", "喝酒", "請教", "示好"]
+success = { text = "{npc}的話多了起來，眼神也和緩了。", trust = { "*" = 8 } }
+fail = { text = "話不投機，{npc}客氣地結束了話頭。", trust = { "*" = -2 } }
+
+# ---- 清溪鎮 ----
+
+[[actions]]
+id = "town_story"
+name = "請老莫說說附近的奇人"
+kind = "ask"
+at = "town"
+stat = "speech"
+difficulty = "易"
+weight = 3
+once = true
+when = { here = ["town"] }
+npc = "mo"
+ask = 15
+keywords = ["說書", "奇人", "故事"]
+success = { text = "老莫壓低聲音，說了兩段不在書裡的事。", fact = ["rumor_valley", "rumor_sect"], stat = { wit = 1 } }
+fail = { text = "老莫東拉西扯，你一句有用的都沒聽到。" }
+
+[[actions]]
+id = "town_stage"
+name = "替老莫上台說一段書"
+kind = "work"
+at = "town"
+stat = "speech"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["town"] }
+keywords = ["上台", "說一段"]
+success = { text = "滿棚的人忘了喝茶。老莫捻著鬍子，難得沒有挑你毛病。", stat = { speech = 1, silver = 1 }, trust = { mo = 5 } }
+fail = { text = "你說到一半忘了詞，台下嗑瓜子的聲音格外響。", stat = { fame = -1 } }
+
+[[actions]]
+id = "town_work"
+name = "在鐵舖打零工"
+kind = "work"
+at = "town"
+stat = "arm"
+difficulty = "易"
+weight = 3
+when = { here = ["town"] }
+keywords = ["打工", "賺錢", "鐵舖", "工作"]
+success = { text = "你掄了一天的錘子，掌櫃數了銀子給你。", stat = { silver = 3 } }
+fail = { text = "你砸壞了一塊好鐵，工錢全賠了進去。", stat = { hp = -1 } }
+
+[[actions]]
+id = "town_bully"
+name = "教訓強收保護費的地痞"
+kind = "fight"
+at = "town"
+stat = "arm"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["town"] }
+cost = { qi = 1 }
+keywords = ["地痞", "流氓", "保護費", "教訓"]
+success = { text = "地痞連滾帶爬地跑了，攤販們悄悄塞給你幾個熱包子。", stat = { fame = 2, hp = 1 } }
+fail = { text = "他們人多，你掛了彩才脫身。", stat = { hp = -3 } }
+
+[[actions]]
+id = "town_drug"
+name = "向藥舖買金創藥"
+kind = "trade"
+at = "town"
+weight = 2
+when = { here = ["town"] }
+cost = { silver = 3 }
+keywords = ["買藥", "藥舖", "金創藥"]
+success = { text = "掌櫃包好藥，叮囑你少跟人動手。", item = { salve = 1 } }
+
+# ---- 臨江城 ----
+
+[[actions]]
+id = "city_sword"
+name = "在兵器舖挑一把好劍"
+kind = "trade"
+at = "city"
+weight = 3
+once = true
+when = { here = ["city"] }
+cost = { silver = 8 }
+keywords = ["買劍", "兵器", "青鋼劍"]
+success = { text = "劍出鞘時嗡的一聲，你知道就是它了。", item = { sword = 1 } }
+
+[[actions]]
+id = "city_horse"
+name = "到馬市牽一匹馬"
+kind = "trade"
+at = "city"
+weight = 3
+once = true
+when = { here = ["city"] }
+cost = { silver = 10 }
+keywords = ["買馬", "馬市", "坐騎"]
+success = { text = "棗紅馬打了個響鼻，低頭蹭了蹭你的手。", item = { horse = 1 } }
+
+[[actions]]
+id = "city_gamble"
+name = "進賭坊碰碰運氣"
+kind = "gamble"
+at = "city"
+stat = "wit"
+difficulty = "中"
+weight = 2
+when = { here = ["city"] }
+cost = { silver = 2 }
+keywords = ["賭", "賭坊", "骰子"]
+success = { text = "你看穿了荷官的手法，見好就收。", stat = { silver = 6 } }
+fail = { text = "骰盅一開，桌上的銀子全成了別人的。" }
+
+[[actions]]
+id = "city_ring"
+name = "上擂台打擂"
+kind = "fight"
+at = "city"
+stat = "arm"
+difficulty = "難"
+weight = 5
+once = true
+when = { here = ["city"], chapter_min = 2 }
+cost = { qi = 3 }
+keywords = ["擂台", "比武", "打擂"]
+success = { text = "第三個對手落下擂台時，全場先是一靜，接著喝采如雷。", stat = { fame = 3, silver = 3 }, fact = ["champion"] }
+fail = { text = "你被一記掃腿放倒，台下一片噓聲。", stat = { hp = -3 } }
+
+[[actions]]
+id = "city_convoy"
+name = "替鏢局押一趟鏢"
+kind = "work"
+at = "city"
+stat = "agility"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["city"] }
+cost = { qi = 2 }
+keywords = ["押鏢", "鏢局", "護送"]
+success = { text = "你提前看出林子裡的埋伏，帶著車隊繞了過去。", stat = { silver = 3, fame = 2 }, fact = ["convoy"] }
+fail = { text = "半路遇劫，鏢保住了，人卻傷了。", stat = { hp = -3, silver = 1 } }
+
+[[actions]]
+id = "city_bounty"
+name = "向秦昭揭下黑風寨的懸賞"
+kind = "quest"
+at = "city"
+stat = "speech"
+difficulty = "中"
+weight = 5
+once = true
+when = { here = ["city"], no_flags = ["bandit", "bounty", "fort_done"] }
+npc = "qin"
+ask = 20
+keywords = ["懸賞", "揭榜", "衙門"]
+success = { text = "秦昭打量你片刻，把海捕文書推了過來：「活著回來再談賞銀。」", flag = ["bounty"], fact = ["bounty"], stat = { silver = 2 } }
+fail = { text = "秦昭淡淡道：「你這身手，去了是送死。」" }
+
+# ---- 落霞山 ----
+
+[[actions]]
+id = "mount_join"
+name = "請顧雲松收你為徒"
+kind = "quest"
+at = "mount"
+stat = "speech"
+difficulty = "中"
+weight = 5
+once = true
+when = { here = ["mount"], no_flags = ["bandit", "disciple"], min_stats = { fame = 1 } }
+npc = "gu"
+ask = 20
+min_trust = 30
+keywords = ["拜師", "收徒", "入門"]
+success = { text = "顧雲松沉默良久，遞給你一柄木劍：「從掃地開始。」", flag = ["disciple"], fact = ["disciple"], trust = { "*" = 10 } }
+fail = { text = "顧雲松問了你三個問題，你一個也沒答好。" }
+
+[[actions]]
+id = "mount_form"
+name = "隨落霞弟子習練劍招"
+kind = "train"
+at = "mount"
+stat = "arm"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["mount"] }
+cost = { qi = 2 }
+keywords = ["劍招", "學劍", "習劍"]
+success = { text = "你終於明白，劍慢下來才看得清。", stat = { arm = 1, agility = 1 } }
+fail = { text = "你跟不上步伐，被木劍敲了好幾下。", stat = { hp = -1 } }
+
+[[actions]]
+id = "mount_manual"
+name = "向顧雲松求授流雲劍"
+kind = "train"
+at = "mount"
+stat = "arm"
+difficulty = "難"
+weight = 5
+once = true
+when = { here = ["mount"], flags = ["disciple"] }
+npc = "gu"
+ask = 15
+min_trust = 40
+cost = { qi = 3 }
+keywords = ["流雲劍", "劍譜", "秘笈"]
+success = { text = "你在崖邊練到日落，雲隨劍走。顧雲松把劍譜留在石上，轉身離開。", item = { manual = 1 }, stat = { arm = 1 } }
+fail = { text = "顧雲松只看了三招：「心還不靜。」" }
+
+[[actions]]
+id = "mount_climb"
+name = "攀上後山懸崖看日出"
+kind = "train"
+at = "mount"
+stat = "agility"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["mount"] }
+keywords = ["懸崖", "攀登", "後山", "日出"]
+success = { text = "你攀上崖頂，雲海翻湧，胸中一片開闊。", stat = { agility = 1, qi = 3 } }
+fail = { text = "碎石滑落，你掛在半山腰動彈不得，狼狽地爬了回來。", stat = { hp = -2 } }
+
+# ---- 黑松林 ----
+
+[[actions]]
+id = "woods_hunt"
+name = "在林中打獵"
+kind = "work"
+at = "woods"
+stat = "agility"
+difficulty = "易"
+weight = 3
+when = { here = ["woods"] }
+keywords = ["打獵", "狩獵"]
+success = { text = "你拎著兩隻山雞出林，正好賣個好價錢。", stat = { silver = 2, hp = 1 } }
+fail = { text = "野豬把你追上了樹，半天不敢下來。", stat = { hp = -2 } }
+
+[[actions]]
+id = "woods_save"
+name = "救下被劫的商隊"
+kind = "fight"
+at = "woods"
+stat = "arm"
+difficulty = "中"
+weight = 5
+once = true
+when = { here = ["woods"], no_flags = ["bandit"] }
+cost = { qi = 2 }
+keywords = ["商隊", "劫匪", "救"]
+success = { text = "你從樹上躍下，幾招逼退劫匪。商隊主人非要謝你不可。", stat = { fame = 3, silver = 3 }, trust = { qin = 5 } }
+fail = { text = "劫匪早有防備，你負傷退回林中。", stat = { hp = -3 } }
+
+[[actions]]
+id = "woods_rob"
+name = "攔路劫一支富商的車隊"
+kind = "rob"
+at = "woods"
+stat = "arm"
+difficulty = "中"
+weight = 2
+when = { here = ["woods"] }
+cost = { qi = 2 }
+keywords = ["打劫", "搶劫", "攔路", "劫"]
+success = { text = "車夫丟下韁繩就跑，你拎走了一袋沉甸甸的銀子。", stat = { silver = 6, fame = -3 }, trust = { tu = 5, qin = -5 } }
+fail = { text = "護院比你想的厲害，你空手而回。", stat = { hp = -2, fame = -2 } }
+
+[[actions]]
+id = "woods_path"
+name = "尋找通往黑風寨後山的小徑"
+kind = "quest"
+at = "woods"
+stat = "wit"
+difficulty = "中"
+weight = 5
+once = true
+when = { here = ["woods"], flags = ["bounty"] }
+keywords = ["小徑", "後山", "探路"]
+success = { text = "你跟著一串藥草的斷莖，找到了那條小徑。", fact = ["fort_map"], stat = { wit = 1 } }
+fail = { text = "你在林子裡繞了一整天，又回到原地。", stat = { qi = -1 } }
+
+# ---- 黑風寨 ----
+
+[[actions]]
+id = "fort_drink"
+name = "與寨中好漢拚酒"
+kind = "feast"
+at = "fort"
+stat = "speech"
+difficulty = "中"
+weight = 2
+when = { here = ["fort"] }
+keywords = ["拚酒", "好漢", "弟兄"]
+success = { text = "你喝倒了三個，第四個摟著你的脖子喊兄弟。", trust = { tu = 8 }, stat = { qi = 1 } }
+fail = { text = "你吐得天昏地暗，被人抬了出去。", stat = { hp = -1 } }
+
+[[actions]]
+id = "fort_join"
+name = "向屠九娘請求入夥"
+kind = "quest"
+at = "fort"
+stat = "speech"
+difficulty = "中"
+weight = 5
+once = true
+when = { here = ["fort"], no_flags = ["disciple", "bandit", "fort_done", "peace"] }
+npc = "tu"
+ask = 20
+keywords = ["入夥", "落草", "加入山寨"]
+success = { text = "屠九娘大笑，割破手指滴進酒碗：「喝了這碗，就是自家人！」", flag = ["bandit"], fact = ["bandit"], item = { banner = 1 }, trust = { "*" = 10 } }
+fail = { text = "屠九娘瞇起眼：「來路不明，再看看。」" }
+
+[[actions]]
+id = "fort_raid"
+name = "帶寨裡弟兄劫貪官的生辰綱"
+kind = "rob"
+at = "fort"
+stat = "wit"
+difficulty = "難"
+weight = 5
+once = true
+when = { here = ["fort"], flags = ["bandit"] }
+cost = { qi = 2 }
+keywords = ["生辰綱", "貪官", "劫"]
+success = { text = "箱子一開，白花花的銀子。屠九娘當場分了一半給山下的窮人。", stat = { silver = 10, fame = -1 }, trust = { tu = 8, qin = -8 } }
+fail = { text = "消息走漏，官兵早已等在那裡。", stat = { hp = -4 }, trust = { tu = -3 } }
+
+[[actions]]
+id = "fort_duel"
+name = "在聚義廳前挑戰屠九娘"
+kind = "fight"
+at = "fort"
+stat = "arm"
+difficulty = "難"
+weight = 5
+once = true
+when = { here = ["fort"], flags = ["bounty"], no_flags = ["bandit", "peace"], chapter_min = 2 }
+cost = { qi = 4 }
+keywords = ["挑戰", "單挑", "剿匪"]
+success = { text = "刀光一斂，屠九娘的雙刀落地。她抱拳道：「老娘認輸。」", flag = ["fort_done"], fact = ["fort_end"], stat = { fame = 4, silver = 5 }, trust = { qin = 10, tu = -10 } }
+fail = { text = "她的刀比傳聞更快，你帶傷滾下山坡。", stat = { hp = -4 } }
+
+[[actions]]
+id = "fort_peace"
+name = "勸屠九娘與官府議和"
+kind = "quest"
+at = "fort"
+stat = "speech"
+difficulty = "難"
+weight = 5
+once = true
+when = { here = ["fort"], no_flags = ["fort_done"], chapter_min = 3 }
+npc = "tu"
+ask = 20
+min_trust = 40
+keywords = ["議和", "招安", "說和", "勸"]
+success = { text = "屠九娘盯著火堆許久，終於點頭：「我只信你這一回。」", flag = ["peace"], fact = ["peace"], stat = { fame = 4 }, trust = { qin = 10 } }
+fail = { text = "「官府的話能信，母豬都能上樹。」她把你轟了出來。", trust = { "*" = -3 } }
+
+# ---- 忘憂谷 ----
+
+[[actions]]
+id = "valley_heal"
+name = "請葉半夏診治"
+kind = "rest"
+at = "valley"
+weight = 3
+when = { here = ["valley"] }
+npc = "ye"
+ask = 5
+cost = { silver = 2 }
+keywords = ["治療", "診治", "看病", "求醫"]
+success = { text = "銀針落下，鬱結的氣血一寸寸化開。", stat = { hp = 6, qi = 2 } }
+
+[[actions]]
+id = "valley_herb"
+name = "替藥廬上山採藥"
+kind = "work"
+at = "valley"
+stat = "wit"
+difficulty = "易"
+weight = 3
+when = { here = ["valley"] }
+keywords = ["採藥", "草藥"]
+success = { text = "你認出了岩縫裡那株紫莖草，葉半夏難得笑了。", trust = { ye = 6 }, stat = { silver = 1, fame = 1 } }
+fail = { text = "你採回一簍雜草，還沾了滿手刺。", stat = { hp = -1 } }
+
+[[actions]]
+id = "valley_learn"
+name = "向葉半夏求學醫術"
+kind = "quest"
+at = "valley"
+stat = "wit"
+difficulty = "中"
+weight = 5
+once = true
+when = { here = ["valley"] }
+npc = "ye"
+ask = 20
+min_trust = 35
+keywords = ["醫術", "學醫", "金針"]
+success = { text = "她把一套金針放進你手裡：「救人之前，先學會不害人。」", flag = ["healer"], fact = ["healer"], item = { needle = 1 }, stat = { wit = 1 } }
+fail = { text = "你把三味藥認錯了兩味，她嘆了口氣。" }
+
+[[actions]]
+id = "valley_plague"
+name = "隨葉半夏下山救治疫病"
+kind = "deed"
+at = "valley"
+stat = "wit"
+difficulty = "中"
+weight = 5
+once = true
+when = { here = ["valley"], flags = ["healer"] }
+cost = { qi = 3 }
+keywords = ["疫病", "救治", "瘟疫"]
+success = { text = "七天七夜，村裡的咳嗽聲終於停了。", stat = { fame = 4 }, trust = { ye = 10 } }
+fail = { text = "你累得幾乎站不住，仍有人沒救回來。", stat = { hp = -3 } }
+
+# ---- 只供自由輸入 ----
+
+[[actions]]
+id = "improv_arm"
+name = "即興：動武"
+kind = "improv"
+stat = "arm"
+difficulty = "中"
+weight = 1
+free = true
+keywords = ["攻擊", "打", "砍", "拔劍", "威脅", "踢"]
+success = { text = "你出手果決，局面照你的意思走。", stat = { fame = 1 } }
+fail = { text = "你動了手，卻沒占到便宜。", stat = { hp = -2 } }
+
+[[actions]]
+id = "improv_move"
+name = "即興：施展身法"
+kind = "improv"
+stat = "agility"
+difficulty = "中"
+weight = 1
+free = true
+keywords = ["跳", "躲", "潛入", "翻牆", "逃", "偷偷", "跑"]
+success = { text = "你身形一掠，無人察覺。", stat = { qi = 1 } }
+fail = { text = "腳下一滑，驚動了旁人。", stat = { hp = -1 } }
+
+[[actions]]
+id = "improv_talk"
+name = "即興：言語周旋"
+kind = "improv"
+stat = "speech"
+difficulty = "中"
+weight = 1
+free = true
+keywords = ["說服", "騙", "大喊", "宣布", "告訴", "質問"]
+success = { text = "你的話起了作用。", stat = { fame = 1 } }
+fail = { text = "沒有人接你的話。", stat = { fame = -1 } }
+
+[[actions]]
+id = "improv_wit"
+name = "即興：隨機應變"
+kind = "improv"
+stat = "wit"
+difficulty = "中"
+weight = 1
+free = true
+success = { text = "你的辦法奏效了，心裡也踏實了些。", stat = { qi = 2 } }
+fail = { text = "事情沒有照你想的發展，白費了一番力氣。", stat = { qi = -1 } }
+
+# ---- 突發事件 ----
+
+[[events]]
+text = "一場急雨把你淋得透濕。"
+effects = { stat = { hp = -1 } }
+
+[[events]]
+text = "路邊的孩子塞給你一顆野果，轉身就跑。"
+effects = { stat = { hp = 1 } }
+
+[[events]]
+text = "你在草叢裡撿到一只錢袋，等了許久沒有人來認。"
+effects = { stat = { silver = 2 } }
+
+[[events]]
+text = "茶棚掌櫃認出了你，說什麼也不肯收錢。"
+when = { min_stats = { fame = 4 } }
+effects = { stat = { hp = 1, qi = 1 } }
+
+[[events]]
+text = "有人在背後指指點點，店家見了你就關門。"
+when = { max_stats = { fame = -3 } }
+effects = { stat = { silver = -1 } }
+
+[[events]]
+text = "一名年輕劍客攔住你，非要討教幾招。"
+when = { min_stats = { fame = 5 } }
+effects = { stat = { qi = -1 } }
+
+[[events]]
+text = "秦昭的手下與黑風寨的人在路口對峙，誰也不肯先退。"
+when = { chapter_min = 3, no_flags = ["peace", "fort_done"] }
+effects = { trust = { qin = -1, tu = -1 } }
+
+[[events]]
+text = "扒手擠過你身邊，你的錢袋輕了些。"
+when = { here = ["city"] }
+effects = { stat = { silver = -2 } }
+
+[[events]]
+text = "霧起時，松林深處傳來一聲長長的狼嚎。"
+when = { here = ["woods"] }
+
+# ---- 結局：由上而下，第一個符合的生效 ----
+
+[[endings]]
+title = "一諾定山河"
+text = "官府與綠林隔著一條江舉杯，中間站著的是你。往後幾十年，江湖上有解不開的結，人們還是會說：去請那個人來。"
+when = { flags = ["peace"], min_stats = { fame = 8 } }
+
+[[endings]]
+title = "一代大俠"
+text = "你的名字成了說書人的壓軸。老莫講到你的時候，總要停下來喝一口茶，說：「這一段，是真的。」"
+when = { min_stats = { fame = 12 } }
+
+[[endings]]
+title = "落霞傳人"
+text = "你回到山上，接過顧雲松手裡的劍。每天清晨，落霞山的石階上又多了一個掃地的人。"
+when = { flags = ["disciple"], min_stats = { fame = 4 } }
+
+[[endings]]
+title = "懸壺濟世"
+text = "忘憂谷口多了一間小小的醫廬。來的人不問你的過去，你也從不問他們的。"
+when = { flags = ["healer"], min_stats = { fame = 4 } }
+
+[[endings]]
+title = "綠林之主"
+text = "聚義廳上，屠九娘把第一把交椅讓給了你。山下的人提起黑風寨，有人怕，也有人悄悄豎起拇指。"
+when = { flags = ["bandit"] }
+
+[[endings]]
+title = "富甲一方"
+text = "你在臨江城買下一座臨河的宅子。舊劍掛在帳房牆上，偶爾夜深，你還會取下來擦一擦。"
+when = { min_stats = { silver = 25 } }
+
+[[endings]]
+title = "惡名昭彰"
+text = "海捕文書上的畫像越來越像你。你壓低斗笠，走進下一個沒有人認得你的城鎮。"
+when = { max_stats = { fame = -5 } }
+
+[[endings]]
+title = "俠名遠播"
+text = "你沒有門派，也沒有宅子，但走到哪裡，都有人替你留一盞燈。"
+when = { min_stats = { fame = 4 } }
+
+[[endings]]
+title = "浪跡天涯"
+text = "你喝完最後一碗茶，背起舊劍。江湖還很大，這一段路，就先走到這裡。"
