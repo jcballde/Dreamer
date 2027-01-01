@@ -1,0 +1,18 @@
+name = "寒江鏢影"
+opening = "雪夜，寒江渡口。師父沈孤鴻押的最後一趟鏢剛進青嵐別院，人就倒在劍閣裡，性命垂危；鏢箱中的《寒江劍譜》不翼而飛。大雪封江二十日，沒有人走得出去。下手的，就在院裡這四個人之中。"
+turns_per_chapter = 5
+start_location = "hall"
+default_free = "improv_wit"
+event_chance = 25
+guess_from_turn = 15
+start_items = { salve = 2 }
+
+[labels]
+trust = "信任"
+clue = "線索"
+fact = "見聞"
+guess = "指認"
+
+# 每回合結束自然回復
+[upkeep.stat]
+qi = 1

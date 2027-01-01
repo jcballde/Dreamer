@@ -1,0 +1,159 @@
+"""回合流程：產生選項、解讀輸入、推進回合與章節、指認與結局。"""
+import random
+
+from . import GameError, items, rules, secrets, state as st
+
+OPTION_COUNT = 3
+
+
+def _rng(save) -> random.Random:
+    """每個步驟的亂數在開局就已決定，重新載入不能重骰。"""
+    save.state["seq"] += 1
+    return random.Random(f"{save.sealed['seed']}:{save.state['seq']}")
+
+
+def _require(save, *phases):
+    if save.state["phase"] not in phases:
+        raise GameError({"over": "這一局已經結束。",
+                         "guess": "回合已用完，請做出最後決定（guess）。"}[save.state["phase"]])
+
+
+def _pick_options(save, genre, rng):
+    state = save.state
+    pool = [a for a in rules.available(state, genre) if not a.get("free")]
+    picked = []
+    while len(picked) < OPTION_COUNT:
+        rest = [a for a in pool if a not in picked]
+        kinds = {a["kind"] for a in picked}
+        # 優先給類型不同、且不是剛做過的行動；湊不滿才放寬
+        best = ([a for a in rest if a["kind"] not in kinds and a["id"] != state["last"]]
+                or [a for a in rest if a["id"] != state["last"]] or rest)
+        picked.append(rng.choices(best, [a.get("weight", 1) for a in best])[0])
+    state["options"] = [a["id"] for a in picked]
+
+
+def _enter_chapter(save, genre, rng) -> dict:
+    number = st.chapter(save.state, genre)
+    chapter = genre.chapters[number - 1]
+    changes = st.apply(save.state, genre, chapter.get("effects", {}), rng, save.sealed)
+    save.log.append({"type": "chapter", "chapter": number, "gained": []})
+    return {"number": number, "title": chapter["title"], "text": chapter["intro"], "changes": changes}
+
+
+def start(save, genre) -> dict:
+    rng = _rng(save)
+    opening = _enter_chapter(save, genre, rng)
+    _pick_options(save, genre, rng)
+    return opening
+
+
+def match(text: str, state: dict, genre) -> dict:
+    """自由輸入的關鍵字比對；比不到就用題材包的預設即興行動。"""
+    named = [k for k, n in genre.npcs.items() if n["name"] in text]
+    best, score = genre.actions[genre.meta["default_free"]], 0
+    for a in rules.available(state, genre):
+        if named and a.get("npc") and a["npc"] not in named:
+            continue
+        points = sum(len(w) for w in a.get("keywords", []) if w in text)
+        if points and a.get("npc") in named:
+            points += 2
+        if points > score:
+            best, score = a, points
+    return best
+
+
+def choose(save, genre, choice: str | None, text: str, action_id: str | None) -> dict:
+    """把選項編號、自由輸入或指定行動轉成行動；不合法就報錯，不消耗回合。"""
+    _require(save, "play")
+    if action_id:
+        action = next((a for a in rules.available(save.state, genre) if a["id"] == action_id), None)
+        if not action:
+            raise GameError(f"目前不能做「{action_id}」。用 actions 指令查看可用行動。")
+        return action
+    if choice:
+        if choice not in [str(i + 1) for i in range(OPTION_COUNT)]:
+            raise GameError(f"選項只有 1 到 {OPTION_COUNT}；其他想法請用 --text。")
+        return genre.actions[save.state["options"][int(choice) - 1]]
+    if not text.strip():
+        raise GameError("請選一個選項，或輸入你想做的事。")
+    return match(text, save.state, genre)
+
+
+def act(save, genre, action: dict, text: str = "") -> dict:
+    _require(save, "play")
+    state, rng = save.state, _rng(save)
+    known = set(state["clues"]) | set(state["facts"])
+    number = st.chapter(state, genre)
+    state["location"] = action.get("at", state["location"])
+    result = rules.resolve(action, state, genre, rng, save.sealed)
+    result["action"], event = action["name"], None
+
+    events = [e for e in genre.events if rules.met(e.get("when", {}), state, genre)]
+    if events and rng.randint(1, 100) <= genre.meta.get("event_chance", 0):
+        found = rng.choice(events)
+        event = {"text": found["text"],
+                 "changes": st.apply(state, genre, found.get("effects", {}), rng, save.sealed)}
+    result["event"] = event
+    result["upkeep"] = st.apply(state, genre, genre.meta.get("upkeep", {}), rng, save.sealed)
+
+    state["turn"] += 1
+    state["last"] = action["id"]
+    gained = [v for group in ("clues", "facts") for k, v in state[group].items() if k not in known]
+    save.log.append({
+        "type": "turn", "turn": state["turn"], "chapter": number, "action": action["name"],
+        "input": text.strip(), "result": result["result"], "detail": result["detail"],
+        "text": result["text"], "changes": result["changes"] + result["upkeep"],
+        "event": event and event["text"], "gained": gained,
+        "stats": dict(state["stats"]), "relations": dict(state["relations"]),
+    })
+    result["chapter_end"] = number if state["turn"] % genre.meta["turns_per_chapter"] == 0 else None
+    result["chapter"] = None
+    if state["turn"] >= genre.total_turns:
+        state["phase"], state["options"] = "guess", []
+    else:
+        if result["chapter_end"]:
+            result["chapter"] = _enter_chapter(save, genre, rng)
+        _pick_options(save, genre, rng)
+    return result
+
+
+def use(save, genre, name: str) -> dict:
+    """使用物品，不消耗回合。"""
+    _require(save, "play")
+    item = next((k for k, i in genre.items.items() if name in (k, i["name"])), None)
+    if item is None:
+        raise GameError("你身上沒有這樣物品。")
+    effect = items.usable(save.state["items"], genre.items, item)
+    rng = _rng(save)
+    changes = st.apply(save.state, genre, {"item": {item: -1}}, rng, save.sealed)
+    changes += st.apply(save.state, genre, effect, rng, save.sealed)
+    _pick_options(save, genre, rng)
+    save.log.append({"type": "use", "chapter": st.chapter(save.state, genre),
+                     "item": genre.items[item]["name"], "changes": changes, "gained": []})
+    return {"text": effect["text"], "changes": changes}
+
+
+def can_guess(state: dict, genre) -> bool:
+    return state["phase"] == "guess" or (
+        state["phase"] == "play" and state["turn"] >= genre.meta["guess_from_turn"])
+
+
+def guess(save, genre, name: str) -> dict:
+    """最終指認，只有一次；name 為 none 代表放棄。結束後才公布真相。"""
+    _require(save, "play", "guess")
+    state = save.state
+    if not can_guess(state, genre):
+        raise GameError(f"還太早。完成第 {genre.meta['guess_from_turn']} 回合後才能{genre.labels['guess']}。")
+    if name == "none":
+        state["guess"] = "none"
+    else:
+        target = next((c["id"] for c in genre.candidates if name in (c["id"], c["name"])), None)
+        if target is None:
+            raise GameError("沒有這個人選。可選：" + "、".join(c["name"] for c in genre.candidates))
+        state["guess"] = "right" if secrets.verify(save.sealed, target) else "wrong"
+    ending = next(e for e in genre.endings if rules.met(e.get("when", {}), state, genre))
+    state["phase"], state["options"] = "over", []
+    state["ending"] = f"{ending['title']}：{ending['text']}\n\n真相：{save.sealed['truth']}"
+    save.log.append({"type": "end", "chapter": st.chapter(state, genre), "guess": state["guess"],
+                     "ending": ending["title"], "gained": []})
+    return {"text": state["ending"]}

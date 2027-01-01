@@ -1,0 +1,44 @@
+[hp]
+name = "氣血"
+initial = 12
+min = 0
+max = 12
+[hp.on_min]
+text = "你眼前一黑倒了下去，醒來時傷口已被人草草包紮。倒在自家院裡的消息，傳得比雪還快。"
+stat = { hp = 6, fame = -2 }
+
+[qi]
+name = "內力"
+initial = 8
+min = 0
+max = 10
+
+[arm]
+name = "外功"
+initial = 4
+min = 0
+max = 8
+
+[agility]
+name = "身法"
+initial = 4
+min = 0
+max = 8
+
+[wit]
+name = "機敏"
+initial = 4
+min = 0
+max = 8
+
+[speech]
+name = "口才"
+initial = 4
+min = 0
+max = 8
+
+[fame]
+name = "俠名"
+initial = 0
+min = -10
+max = 10

@@ -1,0 +1,417 @@
+[locations]
+parlor = "一樓客廳"
+study = "二樓書房"
+kitchen = "廚房"
+clinic = "西側醫務室"
+corridor = "二樓走廊"
+garden = "風雨中的庭院"
+
+[npcs.yan]
+name = "顏以安"
+desc = "死者長女。身材嬌小，說話克制，談到父親時總會停頓。"
+trust = 45
+rivals = ["luo"]
+refuse = "顏以安別過頭去：「抱歉，我現在沒辦法談這個。」她把門輕輕帶上。"
+
+[npcs.du]
+name = "杜明哲"
+desc = "家庭醫師。個子很高，西裝筆挺，習慣先反問再回答。"
+trust = 40
+rivals = ["shen"]
+refuse = "杜明哲推了推眼鏡：「這涉及病人隱私，我沒有義務回答你。」"
+
+[npcs.shen]
+name = "沈伯"
+desc = "老管家。高大微駝，在顏家做了三十年，屋裡每把鑰匙都認得。"
+trust = 45
+rivals = ["du"]
+refuse = "沈伯低頭擦著銀器：「先生，這種事，做下人的不好多嘴。」"
+
+[npcs.luo]
+name = "羅綺芳"
+desc = "死者秘書。身材嬌小，記性極好，卻說不清自己昨晚十點在哪裡。"
+trust = 35
+rivals = ["yan"]
+refuse = "羅綺芳闔上帳本：「等警察來了，我會跟警察說。」"
+
+[items.coffee]
+name = "黑咖啡"
+desc = "使用後回復體力"
+use = { text = "咖啡又苦又燙，你的腦袋總算清醒了些。", stat = { stamina = 4 } }
+
+[items.lens]
+name = "放大鏡"
+desc = "觀察＋5"
+bonus = { observe = 5 }
+
+[items.keys]
+name = "備用鑰匙串"
+desc = "潛行＋15"
+bonus = { sneak = 15 }
+
+[items.letter]
+name = "死者的信"
+desc = "交涉＋10"
+bonus = { talk = 10 }
+
+[facts]
+yan_drug = "顏以安連頭痛藥都要問人怎麼吃，對藥物一竅不通。"
+du_drug = "杜明哲是執業醫師，鎮靜劑的用法自然清楚。"
+shen_drug = "沈伯只信青草茶，看不懂西藥的標籤。"
+luo_drug = "羅綺芳當秘書之前，在台大醫院做過兩年護士。"
+hands_yan_du = "顏以安用左手寫字；杜明哲簽死亡證明時，也是用左手。"
+hands_shen_luo = "沈伯倒茶用右手；羅綺芳撥算盤也用右手。"
+
+[[chapters]]
+title = "反鎖的書房"
+intro = "門從裡面鎖著，窗戶也扣上了。時鐘停在十點十七分。你要先弄清楚，這裡發生過什麼事。"
+
+[[chapters]]
+title = "每個人的十點"
+intro = "風雨更大了。四個人都說自己昨晚沒進過書房，而四份說法兜不起來。"
+effects = { item = { coffee = 1 } }
+
+[[chapters]]
+title = "停電"
+intro = "凌晨，整棟山莊陷入黑暗。有人趁暗上了二樓，腳步聲停在書房門口。"
+effects = { stat = { stamina = 2 } }
+
+[[chapters]]
+title = "天亮之前"
+intro = "雨勢轉小，搶修道路的車燈在山腰閃爍。警察一到，所有人都會改口。你得在那之前把話說清楚。"
+effects = { stat = { stamina = 2 }, item = { coffee = 1 } }
+
+# ---- 物證 ----
+[[actions]]
+id = "wound"
+name = "檢查死者頭部的傷口"
+kind = "clue"
+at = "study"
+stat = "observe"
+difficulty = "普通"
+weight = 2
+once = true
+keywords = ["傷口", "屍體", "死者", "驗屍", "頭部"]
+success = { text = "你在燈下蹲了很久，比對傷口的角度。", clue = ["wound"] }
+fail = { text = "燈光太暗，血跡又被人擦過，你無法確定。", stat = { stamina = -1 } }
+
+[[actions]]
+id = "cup"
+name = "化驗茶杯裡的殘渣"
+kind = "clue"
+at = "study"
+stat = "reason"
+difficulty = "普通"
+weight = 2
+once = true
+keywords = ["茶杯", "茶", "殘渣", "化驗"]
+success = { text = "你用碘酒與廚房的瓷碟，做了個克難的測試。", clue = ["cup"] }
+fail = { text = "試劑變了色，卻跟你知道的每一種都對不上。", stat = { credit = -1 } }
+
+[[actions]]
+id = "shelf"
+name = "查看書架頂層的灰塵"
+kind = "clue"
+at = "study"
+stat = "observe"
+difficulty = "普通"
+weight = 2
+once = true
+keywords = ["書架", "灰塵", "兇器"]
+success = { text = "頂層有一塊沒有灰塵的空位，正好是一座擺飾的大小。", clue = ["shelf"] }
+fail = { text = "你碰倒了一排書，灰塵揚起，你只好等它落定再看。", stat = { credit = -1 } }
+
+[[actions]]
+id = "knot"
+name = "拆解反鎖窗戶的繩結機關"
+kind = "clue"
+at = "study"
+stat = "reason"
+difficulty = "困難"
+weight = 2
+once = true
+when = { chapter_min = 2 }
+keywords = ["繩結", "窗戶", "窗簾", "密室", "機關", "反鎖"]
+success = { text = "密室並不神奇，只是一條窗簾繩和一點耐心。", clue = ["knot"] }
+fail = { text = "你試了幾種拉法，窗栓就是不落下。", stat = { stamina = -1 } }
+
+[[actions]]
+id = "cabinet"
+name = "趁暗潛入醫務室查藥櫃"
+kind = "clue"
+at = "clinic"
+stat = "sneak"
+difficulty = "普通"
+weight = 2
+once = true
+when = { chapter_min = 2 }
+keywords = ["藥櫃", "醫務室", "藥瓶"]
+success = { text = "你摸黑打開玻璃櫃，用手電筒一格一格照過去。", clue = ["cabinet"] }
+fail = { text = "玻璃瓶滾落的聲音傳遍走廊，你只好空手離開。", stat = { credit = -1 }, trust = { du = -5 } }
+
+# ---- 證詞 ----
+[[actions]]
+id = "ask_yan"
+name = "詢問顏以安對藥物的了解"
+kind = "ask"
+npc = "yan"
+at = "parlor"
+stat = "talk"
+difficulty = "簡單"
+ask = 15
+weight = 2
+once = true
+keywords = ["藥物", "用藥", "詢問", "盤問", "訊問", "打聽", "問話"]
+success = { text = "你從瑣事聊起，顏以安不知不覺說出了口。", fact = ["yan_drug"] }
+fail = { text = "顏以安察覺你話裡有話，答得滴水不漏。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "ask_du"
+name = "詢問杜明哲對藥物的了解"
+kind = "ask"
+npc = "du"
+at = "parlor"
+stat = "talk"
+difficulty = "簡單"
+ask = 15
+weight = 2
+once = true
+keywords = ["藥物", "用藥", "詢問", "盤問", "訊問", "打聽", "問話"]
+success = { text = "你從瑣事聊起，杜明哲不知不覺說出了口。", fact = ["du_drug"] }
+fail = { text = "杜明哲察覺你話裡有話，答得滴水不漏。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "ask_shen"
+name = "詢問沈伯對藥物的了解"
+kind = "ask"
+npc = "shen"
+at = "parlor"
+stat = "talk"
+difficulty = "簡單"
+ask = 15
+weight = 2
+once = true
+keywords = ["藥物", "用藥", "詢問", "盤問", "訊問", "打聽", "問話"]
+success = { text = "你從瑣事聊起，沈伯不知不覺說出了口。", fact = ["shen_drug"] }
+fail = { text = "沈伯察覺你話裡有話，答得滴水不漏。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "ask_luo"
+name = "詢問羅綺芳對藥物的了解"
+kind = "ask"
+npc = "luo"
+at = "parlor"
+stat = "talk"
+difficulty = "簡單"
+ask = 15
+weight = 2
+once = true
+keywords = ["藥物", "用藥", "詢問", "盤問", "訊問", "打聽", "問話"]
+success = { text = "你從瑣事聊起，羅綺芳不知不覺說出了口。", fact = ["luo_drug"] }
+fail = { text = "羅綺芳察覺你話裡有話，答得滴水不漏。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "watch_a"
+name = "觀察顏以安與杜明哲的慣用手"
+kind = "watch"
+at = "parlor"
+stat = "observe"
+difficulty = "簡單"
+weight = 3
+once = true
+keywords = ["慣用手", "觀察顏以安", "觀察杜明哲", "左撇子", "筆跡"]
+success = { text = "你請兩人在訪客簿上簽名，眼睛只盯著筆。", fact = ["hands_yan_du"] }
+fail = { text = "兩人都說沒心情寫字，把筆推了回來。", trust = { yan = -2, du = -2 } }
+
+[[actions]]
+id = "watch_b"
+name = "觀察沈伯與羅綺芳的慣用手"
+kind = "watch"
+at = "kitchen"
+stat = "observe"
+difficulty = "簡單"
+weight = 3
+once = true
+keywords = ["慣用手", "觀察沈伯", "觀察羅綺芳", "左撇子", "筆跡"]
+success = { text = "你坐在廚房角落喝茶，把兩人的動作記在心裡。", fact = ["hands_shen_luo"] }
+fail = { text = "沈伯停下手上的事：「先生，您在看什麼？」", trust = { shen = -2, luo = -2 } }
+
+# ---- 人情 ----
+[[actions]]
+id = "chat"
+name = "陪{npc}說說話，建立信任"
+kind = "social"
+each_npc = true
+at = "parlor"
+stat = "talk"
+difficulty = "簡單"
+ask = 5
+weight = 1
+keywords = ["聊天", "閒聊", "安慰", "陪", "信任", "示好"]
+success = { text = "{npc}的肩膀放鬆了一些。", trust = { "*" = 10 } }
+fail = { text = "{npc}禮貌地笑了笑，話題就此打住。", trust = { "*" = -2 } }
+
+# ---- 其他 ----
+[[actions]]
+id = "rest"
+name = "在客廳小憩，整理筆記"
+kind = "rest"
+at = "parlor"
+weight = 1
+keywords = ["休息", "小憩", "睡", "筆記"]
+success = { text = "你把目前知道的事重新寫了一遍。", stat = { stamina = 3 } }
+
+[[actions]]
+id = "explain"
+name = "向眾人說明進度，穩住人心"
+kind = "explain"
+at = "parlor"
+stat = "reason"
+difficulty = "普通"
+weight = 1
+keywords = ["說明", "解釋", "安撫", "召集"]
+success = { text = "你條理分明地說完，屋裡的騷動平息了。", stat = { credit = 1 } }
+fail = { text = "有人當場指出你說法裡的漏洞。", stat = { credit = -1 } }
+
+[[actions]]
+id = "keys"
+name = "請沈伯借出備用鑰匙"
+kind = "ask"
+npc = "shen"
+at = "kitchen"
+stat = "talk"
+difficulty = "普通"
+ask = 30
+min_trust = 35
+weight = 2
+once = true
+keywords = ["鑰匙"]
+success = { text = "沈伯解下腰間的鑰匙串：「請務必還我。」", item = { keys = 1 } }
+fail = { text = "沈伯搖頭：「老爺吩咐過，鑰匙不離身。」", trust = { shen = -3 } }
+
+[[actions]]
+id = "desk"
+name = "搜查書桌抽屜"
+kind = "search"
+at = "study"
+stat = "observe"
+difficulty = "普通"
+weight = 2
+once = true
+keywords = ["書桌", "抽屜", "信件", "搜查"]
+success = { text = "夾層裡有一封沒寄出的信，四個人的名字都在上面。", item = { letter = 1 } }
+fail = { text = "抽屜裡只有過期的帳單和一支乾掉的鋼筆。", stat = { stamina = -1 } }
+
+[[actions]]
+id = "rebuild"
+name = "重建案發當晚的時間軸"
+kind = "think"
+at = "corridor"
+stat = "reason"
+difficulty = "普通"
+weight = 3
+once = true
+when = { chapter_min = 2 }
+keywords = ["時間軸", "不在場", "重建", "時間"]
+success = { text = "你把每個人的說法排在牆上，思路忽然通了。", stat = { reason = 10, credit = 1 } }
+fail = { text = "四份說法怎麼排都互相矛盾，你越想越亂。", stat = { stamina = -1 } }
+
+[[actions]]
+id = "garden"
+name = "冒雨搜索庭院"
+kind = "search"
+at = "garden"
+stat = "observe"
+difficulty = "困難"
+weight = 2
+once = true
+when = { chapter_min = 2 }
+keywords = ["庭院", "花園", "外面", "冒雨"]
+success = { text = "你在排水溝裡找到被丟棄的銅馬擺飾，底座還沾著血。眾人看你的眼神不一樣了。", stat = { credit = 2, stamina = -1 } }
+fail = { text = "風雨把你整個人打濕，什麼也沒找到。", stat = { stamina = -2 } }
+
+# ---- 只供自由輸入 ----
+[[actions]]
+id = "improv_observe"
+name = "即興：仔細查看"
+kind = "improv"
+free = true
+stat = "observe"
+difficulty = "普通"
+keywords = ["看", "檢查", "調查", "聽"]
+success = { text = "你排除了一個不必要的疑點。", stat = { credit = 1 } }
+fail = { text = "你花了不少時間，沒有特別的發現。", stat = { stamina = -1 } }
+
+[[actions]]
+id = "improv_talk"
+name = "即興：言語試探"
+kind = "improv"
+free = true
+stat = "talk"
+difficulty = "普通"
+keywords = ["說服", "騙", "威脅", "質問", "告訴", "宣布"]
+success = { text = "你的話讓對方遲疑了一下，場面由你掌握。", stat = { credit = 1 } }
+fail = { text = "沒有人買帳，氣氛更僵了。", stat = { credit = -1 } }
+
+[[actions]]
+id = "improv_sneak"
+name = "即興：暗中行動"
+kind = "improv"
+free = true
+stat = "sneak"
+difficulty = "普通"
+keywords = ["偷偷", "跟蹤", "潛入", "躲", "偷聽", "撬"]
+success = { text = "沒有人發現你，你也更熟悉這棟屋子了。", stat = { sneak = 3 } }
+fail = { text = "地板一聲輕響，走廊的燈亮了。", stat = { credit = -1 } }
+
+[[actions]]
+id = "improv_reason"
+name = "即興：隨機應變"
+kind = "improv"
+free = true
+stat = "reason"
+difficulty = "普通"
+success = { text = "你的辦法奏效了，思緒也跟著清晰起來。", stat = { stamina = 1 } }
+fail = { text = "事情沒有照你想的發展。", stat = { stamina = -1 } }
+
+# ---- 突發事件 ----
+[[events]]
+text = "一陣強風震碎了走廊的玻璃，眾人忙著堵窗，你也累得夠嗆。"
+effects = { stat = { stamina = -1 } }
+
+[[events]]
+text = "羅綺芳與顏以安為了遺囑的事，在樓梯口大聲爭執。"
+effects = { trust = { yan = -2, luo = -2 } }
+
+[[events]]
+text = "沈伯默默端來一杯熱咖啡。"
+effects = { item = { coffee = 1 } }
+
+[[events]]
+text = "你的筆記本被人翻過，翻開的那頁正好是嫌疑人名單。"
+when = { chapter_min = 3 }
+
+# ---- 結局：由上而下，第一個符合的生效 ----
+[[endings]]
+title = "霧散"
+text = "你把物證一件件放上桌，沒有人能反駁。警車抵達時，兇手已經自己坐在門口等候。隔天的報紙，用了半個版面寫你的名字。"
+when = { guess = "right", min_clues = 3, min_stats = { credit = 6 } }
+
+[[endings]]
+title = "破案"
+text = "推理並不華麗，但每一步都站得住腳。兇手沉默許久，終於點了頭。"
+when = { guess = "right", min_clues = 2 }
+
+[[endings]]
+title = "證據不足"
+text = "你說對了名字，卻拿不出足以定罪的東西。檢察官嘆了口氣，案子就此擱置。"
+when = { guess = "right" }
+
+[[endings]]
+title = "冤案"
+text = "警察帶走了你指認的人。三個月後你收到一封沒有署名的信，上面只有一句話：「謝謝你，偵探。」"
+when = { guess = "wrong" }
+
+[[endings]]
+title = "懸案"
+text = "你闔上筆記本，承認自己不知道。霧隱山莊的案子，從此成了茶餘飯後的傳說。"

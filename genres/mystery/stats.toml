@@ -1,0 +1,41 @@
+[stamina]
+name = "體力"
+initial = 10
+min = 0
+max = 10
+[stamina.on_min]
+text = "你撐不住，在走廊的藤椅上昏睡過去。醒來時，有人幫你蓋了毯子，也有人在竊竊私語。"
+stat = { stamina = 5, credit = -2 }
+
+[credit]
+name = "名聲"
+initial = 5
+min = 0
+max = 10
+[credit.on_min]
+text = "屋裡的人開始公開質疑你的能耐。你只好拿出過去的剪報，勉強穩住場面。"
+stat = { credit = 2, stamina = -2 }
+
+[observe]
+name = "觀察"
+initial = 60
+min = 5
+max = 90
+
+[reason]
+name = "推理"
+initial = 55
+min = 5
+max = 90
+
+[talk]
+name = "交涉"
+initial = 55
+min = 5
+max = 90
+
+[sneak]
+name = "潛行"
+initial = 45
+min = 5
+max = 90

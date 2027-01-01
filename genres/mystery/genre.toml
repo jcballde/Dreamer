@@ -1,0 +1,14 @@
+name = "霧隱山莊"
+opening = "民國六十二年九月，颱風夜。陽明山上的霧隱山莊聯外道路坍方，電話線也斷了。莊主顏鴻儒倒在反鎖的書房裡，桌上一杯涼掉的茶，頭上一道傷。你是受邀前來的私家偵探，而兇手還在這棟屋子裡。"
+turns_per_chapter = 5
+start_location = "parlor"
+default_free = "improv_reason"
+event_chance = 25
+guess_from_turn = 15
+start_items = { coffee = 1, lens = 1 }
+
+[labels]
+trust = "信任"
+clue = "物證"
+fact = "證詞與觀察"
+guess = "指認"

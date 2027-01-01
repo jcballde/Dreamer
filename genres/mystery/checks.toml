@@ -1,0 +1,46 @@
+# 1d100 <= 數值 ＋ 物品加值 ＋ 難度修正
+mode = "under"
+dice = "1d100"
+
+[difficulty]
+"簡單" = 10
+"普通" = -5
+"困難" = -20
+
+[[tiers]]
+label = "大成功"
+min_margin = 50
+outcome = "success"
+text = "你的判斷精準得讓旁人說不出話。"
+effects = { stat = { credit = 1 } }
+
+[[tiers]]
+label = "成功"
+min_margin = 0
+outcome = "success"
+
+[[tiers]]
+label = "勉強成功"
+min_margin = -8
+outcome = "success"
+text = "只是花的時間比預期久，你累得靠在牆邊。"
+effects = { stat = { stamina = -1 } }
+
+[[tiers]]
+label = "失敗"
+min_margin = -45
+outcome = "fail"
+
+[[tiers]]
+label = "大失敗"
+outcome = "fail"
+text = "更糟的是，所有人都看見了。"
+effects = { stat = { credit = -1, stamina = -1 } }
+
+# 拒絕機率 = base + 要求輕重(ask) - 信任，夾在 min 與 max 之間
+[refusal]
+base = 55
+min = 5
+max = 90
+rival_ratio = 0.5
+effects = { trust = { "*" = -3 } }

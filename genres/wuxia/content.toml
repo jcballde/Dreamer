@@ -1,0 +1,422 @@
+[locations]
+hall = "青嵐別院・正廳"
+pavilion = "劍閣"
+infirmary = "藥廬"
+yard = "演武場"
+ferry = "寒江渡口"
+roof = "後院屋脊"
+
+[npcs.lu]
+name = "陸長風"
+desc = "大師兄。練的是陽剛一路的內功，性子急，最恨別人質疑師門。"
+trust = 45
+rivals = ["tie"]
+refuse = "陸長風臉色一沉：「師父還躺著，你倒有空盤問起師兄來了？」他拂袖轉身。"
+
+[npcs.bai]
+name = "白蘇"
+desc = "藥師。一身陰柔內勁，照料師父的湯藥，話少，眼神總往別處飄。"
+trust = 40
+rivals = ["liu"]
+refuse = "白蘇把藥杵往缽裡一擱：「藥火離不得人，請回吧。」"
+
+[npcs.tie]
+name = "鐵萬山"
+desc = "鏢頭。走陽剛內功，嗓門大，鏢丟了，最怕砸了自家招牌。"
+trust = 40
+rivals = ["lu"]
+refuse = "鐵萬山哼了一聲：「鏢行有鏢行的規矩，這事輪不到你問。」"
+
+[npcs.liu]
+name = "柳三娘"
+desc = "客卿。內功走陰柔一脈，笑臉迎人，卻從不說自己師承何處。"
+trust = 35
+rivals = ["bai"]
+refuse = "柳三娘掩嘴一笑：「小兄弟，江湖上有些話，是不能白聽的。」她不再開口。"
+
+[items.salve]
+name = "金創藥"
+desc = "使用後回復氣血"
+use = { text = "你敷上金創藥，傷處一陣清涼。", stat = { hp = "1d4+2" } }
+
+[items.wine]
+name = "燒刀子"
+desc = "使用後回復內力，略傷身"
+use = { text = "烈酒入喉，丹田像點了一把火。", stat = { qi = 4, hp = -1 } }
+
+[items.boots]
+name = "踏雪靴"
+desc = "身法＋1"
+bonus = { agility = 1 }
+
+[items.token]
+name = "師門令牌"
+desc = "口才＋1"
+bonus = { speech = 1 }
+
+[facts]
+lu_step = "陸長風輕功平平，過雪地必留深痕，師父為此罵了他十年。"
+bai_step = "白蘇年少時在雪山採藥，踏雪幾乎無痕。"
+tie_step = "鐵萬山看似粗壯，早年卻是靠一身輕功走鏢成名。"
+liu_step = "柳三娘腿上有舊傷，輕功早已使不出來。"
+hands_lu_bai = "陸長風使的是左手劍；白蘇搗藥、寫方子也都用左手。"
+hands_tie_liu = "鐵萬山慣用右手刀；柳三娘斟酒、擲鏢都用右手。"
+
+[[chapters]]
+title = "雪夜驚變"
+intro = "師父氣若游絲，劍閣門窗未破。你必須在雪停之前，查出誰動的手。"
+
+[[chapters]]
+title = "各懷心事"
+intro = "第六日，糧食開始短缺。四個人各自關起房門，彼此的眼神都不對了。"
+effects = { item = { wine = 1 } }
+
+[[chapters]]
+title = "暗流"
+intro = "第十一日，夜裡有人翻動劍閣殘灰。下手的人還在找什麼，或是還有什麼沒藏好。"
+effects = { stat = { hp = 3 }, item = { salve = 1 } }
+
+[[chapters]]
+title = "雪霽對質"
+intro = "第十六日，江面冰層開始鬆動。雪一停，那人就能遠走高飛。時間不多了。"
+effects = { stat = { hp = 3, qi = 3 } }
+
+# ---- 線索 ----
+[[actions]]
+id = "wound"
+name = "檢視師父胸前的劍傷"
+kind = "clue"
+at = "infirmary"
+stat = "wit"
+difficulty = "中"
+weight = 2
+once = true
+keywords = ["劍傷", "傷口", "師父", "驗傷"]
+success = { text = "你屏住呼吸，順著傷口的走勢比劃了一遍。", clue = ["wound"] }
+fail = { text = "傷口周圍腫得厲害，你看不出端倪，還弄痛了師父。", stat = { fame = -1 } }
+
+[[actions]]
+id = "pulse"
+name = "運功探查師父體內殘留的掌勁"
+kind = "clue"
+at = "infirmary"
+stat = "arm"
+difficulty = "中"
+weight = 2
+once = true
+cost = { qi = 2 }
+keywords = ["掌勁", "內傷", "把脈", "探脈", "真氣"]
+success = { text = "你將一縷真氣送入師父經脈，碰上了一股殘勁。", clue = ["palm"] }
+fail = { text = "那股殘勁反震回來，你連退三步。", stat = { hp = -2 } }
+
+[[actions]]
+id = "snow"
+name = "勘查劍閣外的雪地"
+kind = "clue"
+at = "pavilion"
+stat = "wit"
+difficulty = "中"
+weight = 2
+once = true
+keywords = ["雪地", "腳印", "足跡"]
+success = { text = "你在簷下避風處找到一片沒被新雪蓋住的地面。", clue = ["snow"] }
+fail = { text = "風雪又起，你蹲了半個時辰，什麼也分不清。", stat = { hp = -1 } }
+
+[[actions]]
+id = "box"
+name = "檢查鏢箱的鎖痕"
+kind = "clue"
+at = "ferry"
+stat = "wit"
+difficulty = "難"
+weight = 2
+once = true
+when = { chapter_min = 2 }
+keywords = ["鏢箱", "鎖痕", "箱子"]
+success = { text = "鎖孔邊有幾道極細的刮痕，方向一致。", clue = ["lock"] }
+fail = { text = "鐵萬山的手下把你趕開，說鏢箱不許外人碰。", trust = { tie = -3 } }
+
+[[actions]]
+id = "night"
+name = "夜裡埋伏，追蹤屋脊上的黑影"
+kind = "clue"
+at = "roof"
+stat = "agility"
+difficulty = "難"
+weight = 2
+once = true
+cost = { qi = 3 }
+when = { chapter_min = 3 }
+keywords = ["埋伏", "黑影", "夜探", "屋脊", "跟蹤"]
+success = { text = "黑影驚覺有人，奪路而逃。你沒追上，卻看清了他的去勢。", clue = ["shadow"] }
+fail = { text = "一枚暗器破空而來，你側身閃避，從屋簷滾落。", stat = { hp = -3 } }
+
+# ---- 見聞 ----
+[[actions]]
+id = "ask_lu"
+name = "向陸長風探問過往與輕功底子"
+kind = "ask"
+npc = "lu"
+at = "hall"
+stat = "speech"
+difficulty = "易"
+ask = 15
+weight = 2
+once = true
+keywords = ["輕功", "過往", "底細", "盤問", "打聽", "詢問"]
+success = { text = "你繞了幾個彎，陸長風總算說了些舊事。", fact = ["lu_step"] }
+fail = { text = "你問得太急，陸長風起了戒心。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "ask_bai"
+name = "向白蘇探問過往與輕功底子"
+kind = "ask"
+npc = "bai"
+at = "hall"
+stat = "speech"
+difficulty = "易"
+ask = 15
+weight = 2
+once = true
+keywords = ["輕功", "過往", "底細", "盤問", "打聽", "詢問"]
+success = { text = "你繞了幾個彎，白蘇總算說了些舊事。", fact = ["bai_step"] }
+fail = { text = "你問得太急，白蘇起了戒心。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "ask_tie"
+name = "向鐵萬山探問過往與輕功底子"
+kind = "ask"
+npc = "tie"
+at = "hall"
+stat = "speech"
+difficulty = "易"
+ask = 15
+weight = 2
+once = true
+keywords = ["輕功", "過往", "底細", "盤問", "打聽", "詢問"]
+success = { text = "你繞了幾個彎，鐵萬山總算說了些舊事。", fact = ["tie_step"] }
+fail = { text = "你問得太急，鐵萬山起了戒心。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "ask_liu"
+name = "向柳三娘探問過往與輕功底子"
+kind = "ask"
+npc = "liu"
+at = "hall"
+stat = "speech"
+difficulty = "易"
+ask = 15
+weight = 2
+once = true
+keywords = ["輕功", "過往", "底細", "盤問", "打聽", "詢問"]
+success = { text = "你繞了幾個彎，柳三娘總算說了些舊事。", fact = ["liu_step"] }
+fail = { text = "你問得太急，柳三娘起了戒心。", trust = { "*" = -4 } }
+
+[[actions]]
+id = "watch_a"
+name = "暗中留意陸長風與白蘇的慣用手"
+kind = "watch"
+at = "yard"
+stat = "wit"
+difficulty = "易"
+weight = 3
+once = true
+keywords = ["慣用手", "觀察陸長風", "觀察白蘇", "左手", "右手"]
+success = { text = "你借著送飯的機會，把兩人的舉手投足看了個仔細。", fact = ["hands_lu_bai"] }
+fail = { text = "你盯得太明顯，兩人都停下了手邊的事。", trust = { lu = -2, bai = -2 } }
+
+[[actions]]
+id = "watch_b"
+name = "暗中留意鐵萬山與柳三娘的慣用手"
+kind = "watch"
+at = "yard"
+stat = "wit"
+difficulty = "易"
+weight = 3
+once = true
+keywords = ["慣用手", "觀察鐵萬山", "觀察柳三娘", "左手", "右手"]
+success = { text = "酒過三巡，你把兩人的手看得一清二楚。", fact = ["hands_tie_liu"] }
+fail = { text = "柳三娘朝你舉杯一笑，顯然早就發現了。", trust = { tie = -2, liu = -2 } }
+
+# ---- 人情 ----
+[[actions]]
+id = "chat"
+name = "替{npc}分憂，拉近關係"
+kind = "social"
+each_npc = true
+at = "hall"
+stat = "speech"
+difficulty = "易"
+ask = 5
+weight = 1
+keywords = ["聊天", "閒聊", "拉近", "安慰", "幫忙", "示好"]
+success = { text = "{npc}的語氣緩了下來。", trust = { "*" = 10 } }
+fail = { text = "話不投機，{npc}客氣地送客。", trust = { "*" = -2 } }
+
+# ---- 修練與物資 ----
+[[actions]]
+id = "rest"
+name = "打坐調息"
+kind = "rest"
+at = "hall"
+weight = 1
+keywords = ["打坐", "調息", "休息", "睡覺", "療傷"]
+success = { text = "你盤膝閉目，讓真氣走完一個周天。", stat = { qi = 3, hp = 2 } }
+
+[[actions]]
+id = "patrol"
+name = "巡視別院，安撫眾人"
+kind = "patrol"
+at = "yard"
+stat = "arm"
+difficulty = "中"
+weight = 1
+keywords = ["巡視", "巡邏", "守夜", "安撫"]
+success = { text = "你喝退了幾個趁亂鬧事的鏢師，院裡安靜了不少。", stat = { fame = 1 } }
+fail = { text = "鏢師們不買帳，推擠中你挨了一肘。", stat = { hp = -1 } }
+
+[[actions]]
+id = "train"
+name = "在雪中苦練師父教的劍招"
+kind = "train"
+at = "yard"
+stat = "arm"
+difficulty = "中"
+weight = 2
+once = true
+cost = { qi = 2 }
+keywords = ["練劍", "練功", "苦練", "修練"]
+success = { text = "某一劍遞出時，你忽然懂了師父說的「意在劍先」。", stat = { arm = 1, agility = 1 } }
+fail = { text = "劍招越練越亂，虎口震得發麻。", stat = { hp = -1 } }
+
+[[actions]]
+id = "store"
+name = "搜尋庫房，找可用的東西"
+kind = "search"
+at = "pavilion"
+stat = "wit"
+difficulty = "易"
+weight = 2
+once = true
+keywords = ["庫房", "搜尋", "翻找", "物資"]
+success = { text = "你在積灰的木箱裡找到一雙舊靴和一瓶藥。", item = { boots = 1, salve = 1 } }
+fail = { text = "架子塌了，你灰頭土臉地爬出來。", stat = { hp = -1 } }
+
+[[actions]]
+id = "token"
+name = "請陸長風交出師門令牌，由你主持大局"
+kind = "ask"
+npc = "lu"
+at = "hall"
+stat = "speech"
+difficulty = "中"
+ask = 30
+min_trust = 35
+weight = 2
+once = true
+when = { chapter_min = 2 }
+keywords = ["令牌", "主持"]
+success = { text = "陸長風沉默許久，把令牌按進你掌心：「別讓師父失望。」", item = { token = 1 }, stat = { fame = 1 } }
+fail = { text = "陸長風搖頭：「你還擔不起。」", trust = { lu = -3 } }
+
+[[actions]]
+id = "duel"
+name = "與鬧事的鏢師當眾比劍立威"
+kind = "fight"
+at = "yard"
+stat = "arm"
+difficulty = "難"
+weight = 2
+once = true
+cost = { qi = 3 }
+when = { chapter_min = 2 }
+keywords = ["比劍", "比武", "挑戰", "立威"]
+success = { text = "三招之內，你的劍尖停在對方喉前一寸。滿院無聲。", stat = { fame = 3 } }
+fail = { text = "你一時輕敵，肩頭中了一刀。", stat = { hp = -3, fame = -1 } }
+
+# ---- 只供自由輸入 ----
+[[actions]]
+id = "improv_arm"
+name = "即興：動武"
+kind = "improv"
+free = true
+stat = "arm"
+difficulty = "中"
+keywords = ["攻擊", "打", "砍", "拔劍", "威脅", "踢", "破門"]
+success = { text = "你出手果決，局面暫時照你的意思走。", stat = { fame = 1 } }
+fail = { text = "你動了手，卻沒占到便宜。", stat = { hp = -2, fame = -1 } }
+
+[[actions]]
+id = "improv_move"
+name = "即興：施展身法"
+kind = "improv"
+free = true
+stat = "agility"
+difficulty = "中"
+keywords = ["跳", "躲", "潛入", "翻牆", "逃", "偷偷", "跑"]
+success = { text = "你身形一掠，無人察覺。", stat = { qi = 1 } }
+fail = { text = "腳下一滑，驚動了旁人。", stat = { hp = -1 } }
+
+[[actions]]
+id = "improv_talk"
+name = "即興：言語周旋"
+kind = "improv"
+free = true
+stat = "speech"
+difficulty = "中"
+keywords = ["說服", "騙", "大喊", "宣布", "告訴", "質問"]
+success = { text = "你的話在眾人心裡起了作用。", stat = { fame = 1 } }
+fail = { text = "沒有人接你的話。", stat = { fame = -1 } }
+
+[[actions]]
+id = "improv_wit"
+name = "即興：隨機應變"
+kind = "improv"
+free = true
+stat = "wit"
+difficulty = "中"
+success = { text = "你的辦法奏效了，心裡也踏實了些。", stat = { qi = 2 } }
+fail = { text = "事情沒有照你想的發展，白費了一番力氣。", stat = { qi = -1 } }
+
+# ---- 突發事件 ----
+[[events]]
+text = "寒風灌入走廊，院裡又有人染了風寒。"
+effects = { stat = { hp = -1 } }
+
+[[events]]
+text = "一名老僕悄悄塞給你一瓶藥：「替老爺討個公道。」"
+when = { min_stats = { fame = 1 } }
+effects = { item = { salve = 1 } }
+
+[[events]]
+text = "鐵萬山與陸長風在廊下爭執，差點拔刀相向。"
+effects = { trust = { lu = -2, tie = -2 } }
+
+[[events]]
+text = "半夜劍閣傳來一聲輕響，你趕到時只剩搖晃的燭火。"
+when = { chapter_min = 3 }
+
+# ---- 結局：由上而下，第一個符合的生效 ----
+[[endings]]
+title = "寒江俠影"
+text = "你一一擺出證據，院中無人不服。那人束手就擒，劍譜歸還師門。多年後，江湖仍傳誦著寒江渡口那場不見血的對質。"
+when = { guess = "right", min_clues = 2, min_stats = { fame = 4 } }
+
+[[endings]]
+title = "真相大白"
+text = "你點破真凶，那人棄劍長嘆。師父保住了性命，劍譜也回來了，只是院裡從此少了一個你曾信任的人。"
+when = { guess = "right", min_clues = 2 }
+
+[[endings]]
+title = "孤劍難鳴"
+text = "你指對了人，卻拿不出足夠的證據。眾人半信半疑之間，那人已踏冰而去，只留下劍譜的殘頁。"
+when = { guess = "right" }
+
+[[endings]]
+title = "錯劍"
+text = "你的劍指向了無辜的人。等眾人發現不對，真凶早已隨融冰的江水消失無蹤。"
+when = { guess = "wrong" }
+
+[[endings]]
+title = "雪落無聲"
+text = "雪停了，你始終沒有開口。四個人各自上路，其中一個帶走了劍譜，也帶走了答案。"
