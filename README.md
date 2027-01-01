@@ -31,8 +31,8 @@ python3 -m engine play 我的存檔
 - **Claude 敘事**：使用玩家自己的 Claude 方案額度，不需要 API 金鑰。Claude 只描寫引擎已判定的結果，並把自由輸入對應到行動；用不了時改顯示簡短版，遊戲照常。
 - **限制**：需要網路；Claude 手機 App 內不能使用 Claude 敘事，請改用手機瀏覽器。網頁版沒有逐章加寫，也不會讀寫本機的 `saves/`。
 
-更新步驟：`python3 tools/build_web.py` 產生 `dist/index.html`，再請 Claude 更新 artifact（需宣告 `db`、`user`、`sample`）。
-端對端測試：`node tests/e2e/web.mjs <pyodide 314.0.8 資料夾>`。
+更新步驟：`npm pack pyodide@314.0.8` 並解開，執行 `python3 tools/build_web.py <解開的 package 資料夾>` 產生 `dist/`，再請 Claude 更新 artifact（需宣告 `db`、`user`、`sample`）。
+端對端測試：`node tests/e2e/web.mjs`。
 
 ## 兩種故事類型
 

@@ -21,6 +21,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .row { display: flex; align-items: center; gap: 8px; }
 .row > :first-child { flex: 1; min-width: 0; }
+#saves .row > button:first-child { flex: 1; width: auto; }
+#saves .row > button:last-child:not(:first-child) { flex: none; width: auto; }
 label.check { display: flex; gap: 8px; align-items: center; min-height: 44px; }
 label.check input { width: auto; }
 button { cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; min-height: 44px; }
@@ -92,8 +94,8 @@ aside li { font-size: 14px; line-height: 1.6; margin-bottom: 8px; }
   <div><h1>文字 RPG</h1><p class="dim">選一個故事，或接著上次的進度。</p></div>
   <p id="home-error" class="fail" role="alert"></p>
   <p id="sync" class="dim" role="status"></p>
-  <section id="saves-box"><h2>繼續</h2><div id="saves"></div></section>
-  <section><h2>新的一局</h2>
+  <section id="saves-box" hidden><h2>繼續</h2><div id="saves"></div></section>
+  <section id="new-box" hidden><h2>新的一局</h2>
     <form class="new" id="new">
       <label>題材<select id="genre"></select></label>
       <p class="dim" id="opening"></p>
@@ -164,14 +166,52 @@ function localBackend() {
 }
 
 // ---- 後端二：claude.ai 網頁。引擎在瀏覽器執行，存檔放在登入者自己的雲端空間 ----
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+const PYODIDE = new URL("pyodide/", document.baseURI).href;
+// artifact 不供應 zip 檔，所以標準函式庫以純文字傳送，在這裡組回 Python 要的未壓縮 zip
+function zip(files) {
+  const enc = new TextEncoder(), table = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
+  const body = [], index = []; let at = 0, size = 0, count = 0;
+  const head = (bytes, fields) => { const v = new DataView(new ArrayBuffer(bytes)); for (const [o, n, w] of fields) w === 4 ? v.setUint32(o, n, true) : v.setUint16(o, n, true); return v; };
+  for (const [path, text] of Object.entries(files)) {
+    const name = enc.encode(path), data = enc.encode(text);
+    let crc = ~0; for (const b of data) crc = table[(crc ^ b) & 255] ^ (crc >>> 8); crc = ~crc >>> 0;
+    const common = o => [[o, 20, 2], [o + 2, 0x800, 2], [o + 8, 33, 2], [o + 10, crc, 4], [o + 14, data.length, 4], [o + 18, data.length, 4], [o + 22, name.length, 2]];
+    body.push(head(30, [[0, 0x04034b50, 4], ...common(4)]), name, data);
+    index.push(head(46, [[0, 0x02014b50, 4], [4, 20, 2], ...common(6), [42, at, 4]]), name);
+    at += 30 + name.length + data.length; size += 46 + name.length; count++;
+  }
+  return new Blob([...body, ...index, head(22, [[0, 0x06054b50, 4], [8, count, 2], [10, count, 2], [12, size, 4], [16, at, 4]])], { type: "application/zip" });
+}
+// 下載時顯示進度；連續 60 秒沒有任何進展就回報錯誤，不讓畫面一直停著
+function loadEngine(say) {
+  const original = window.fetch;
+  let bytes = 0, timer, stalled;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => stalled(new Error("60 秒沒有進展")), 60000); };
+  window.fetch = async (...args) => {
+    const r = await original.apply(window, args);
+    if (!r.ok || !r.body || !String(args[0]?.url ?? args[0]).startsWith(PYODIDE)) return r;
+    const count = new TransformStream({ transform(chunk, out) {
+      bytes += chunk.byteLength; alive();
+      say(`正在載入引擎…已下載 ${(bytes / 1e6).toFixed(1)} MB，共約 17 MB（只有第一次較久）`);
+      out.enqueue(chunk);
+    } });
+    return new Response(r.body.pipeThrough(count), { status: r.status, headers: r.headers });
+  };
+  const load = (async () => {
+    const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
+    const library = URL.createObjectURL(zip(await (await fetch(PYODIDE + "stdlib.json")).json()));
+    try { return await loadPyodide({ indexURL: PYODIDE, stdLibURL: library }); }
+    finally { URL.revokeObjectURL(library); }
+  })();
+  const stall = new Promise((_, no) => { stalled = no; alive(); });
+  return Promise.race([load, stall]).finally(() => { clearTimeout(timer); window.fetch = original; });
+}
 async function cloudBackend(bundle) {
   const say = text => { $("sync").textContent = text; };
-  say("正在載入引擎，第一次約需十幾秒…");
+  say("正在載入引擎…");
   const use = name => window.claude?.use ? wait(window.claude.use(name), 15000, name).catch(() => null) : null;
   const enginePromise = (async () => {
-    const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
-    const py = await loadPyodide({ indexURL: PYODIDE });
+    const py = await loadEngine(say);
     for (const [path, text] of Object.entries(bundle)) {
       py.FS.mkdirTree("/app/" + path.slice(0, path.lastIndexOf("/")));
       py.FS.writeFile("/app/" + path, text);
@@ -180,7 +220,8 @@ async function cloudBackend(bundle) {
     return py.pyimport("engine.browser");
   })();
   const [db, user, ask, engine] = await Promise.all([use("db"), use("user"), use("sample"),
-    enginePromise.catch(() => { throw new Error("引擎載入失敗，請檢查網路後重新整理。"); })]);
+    enginePromise.catch(e => { throw new Error(`引擎載入失敗，請檢查網路後重新整理。（${e?.message ?? e}）`); })]);
+  say("正在連接你的帳號…");
   const uid = user ? await wait(user.id(), 15000, "user").catch(() => null) : null;
   const run = (command, body = {}) => {
     const out = JSON.parse(engine.call(command, JSON.stringify(body)));
@@ -442,7 +483,7 @@ async function boot(saved) {
   $("home").hidden = false; $("start").disabled = true;
   try { backend = bundle ? await cloudBackend(JSON.parse(bundle.textContent)) : localBackend(); }
   catch (e) { $("sync").textContent = ""; $("home-error").textContent = e.message; return; }
-  $("start").disabled = false;
+  $("start").disabled = false; $("new-box").hidden = false;
   $("ai-box").hidden = !backend.ask;
   if (bundle && !backend.ask) $("home-ai").textContent = "目前的環境不能使用 Claude 敘事，會顯示簡短版。用手機 App 開啟時，請改用手機瀏覽器。";
   let on = "1"; try { on = localStorage.getItem("ai") ?? "1"; } catch {}

@@ -1,11 +1,12 @@
 // 瀏覽器版端對端測試：兩台裝置共用一個模擬雲端。
-// 用法：npm pack pyodide@314.0.8 解開後，node tests/e2e/web.mjs <pyodide 資料夾> [截圖資料夾]
+// 用法：先執行 tools/build_web.py，再 node tests/e2e/web.mjs [截圖資料夾]
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const [pyodide, shots] = process.argv.slice(2);
+const [shots] = process.argv.slice(2);
+const pyodide = new URL("../../dist/pyodide", import.meta.url).pathname;
 const html = readFileSync(new URL("../../dist/index.html", import.meta.url), "utf8");
 const store = new Map(), leases = new Map(), pages = [], errors = [], prompts = [];
 let failWrites = false, askMode = "ok";
@@ -43,7 +44,7 @@ async function device(options, init) {
     return json ? { action: "improv_talk" } : { text: `【Claude 敘事 ${prompts.length}】風雪拍打著窗櫺。` };
   });
   await context.route("https://game.test/", r => r.fulfill({ contentType: "text/html", body: html }));
-  await context.route("https://cdn.jsdelivr.net/pyodide/**", r => r.fulfill({
+  await context.route("https://game.test/pyodide/**", r => r.fulfill({
     path: join(pyodide, new URL(r.request().url()).pathname.split("/").pop()), headers: { "access-control-allow-origin": "*" } }));
   await context.addInitScript(mock);
   if (init) await context.addInitScript(init);
