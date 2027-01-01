@@ -18,6 +18,20 @@ def roll(expr, rng: random.Random) -> int:
     return (-total if m[1] == "-" else total) + int(m[4] or 0)
 
 
+def highest(expr) -> int:
+    """骰式可能擲出的最大值。"""
+    return max(roll(expr, _Fixed(0)), roll(expr, _Fixed(1)))
+
+
+class _Fixed:
+    """每顆骰都擲出最小值（0）或最大值（1）的假亂數。"""
+    def __init__(self, end):
+        self.end = end
+
+    def randint(self, low, high):
+        return (low, high)[self.end]
+
+
 def check(rules: dict, value: int, difficulty: str, rng: random.Random) -> dict:
     """依題材包的判定規則擲骰。
 

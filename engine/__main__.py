@@ -1,20 +1,10 @@
 """指令入口：python3 -m engine <指令>"""
 import argparse
 import sys
+from pathlib import Path
 
-from . import GameError, genre as genres, items, rules, secrets, state as st, turns
+from . import GameError, audit, genre as genres, rules, state as st, turns, web
 from .storage import Save, names
-
-
-def _tag(action, genre, state):
-    bits = []
-    if "stat" in action:
-        bonus = items.bonus(state["items"], genre.items, action["stat"])
-        value = state["stats"][action["stat"]]
-        bits.append(f"{genre.stats[action['stat']]['name']} {value}{f'{bonus:+d}' if bonus else ''}"
-                    f"，難度：{action['difficulty']}")
-    bits += [f"消耗{genre.stats[k]['name']} {v}" for k, v in action.get("cost", {}).items()]
-    return f"（{'；'.join(bits)}）" if bits else ""
 
 
 def _changes(lines):
@@ -29,6 +19,9 @@ def _chapter(c):
 
 def show_options(save, genre):
     s = save.state
+    number = turns.next_chapter(s, genre)
+    if number:
+        print(f"\n〔開放世界：現在可以用 expand 加寫第 {number} 章，不加寫也能繼續〕")
     if s["phase"] == "over":
         print("\n【本局結束】\n" + s["ending"])
         return
@@ -38,7 +31,7 @@ def show_options(save, genre):
         return
     print(f"\n〔第 {s['turn'] + 1}/{genre.total_turns} 回合｜{genre.locations[s['location']]}〕")
     for i, key in enumerate(s["options"], 1):
-        print(f"{i}. {genre.actions[key]['name']}{_tag(genre.actions[key], genre, s)}")
+        print(f"{i}. {genre.actions[key]['name']}{rules.tag(genre.actions[key], s, genre)}")
     print("或直接輸入你想做的事。")
     if turns.can_guess(s, genre):
         print(f"（已可{genre.labels['guess']}，只有一次，且會直接進入結局：{candidates}）")
@@ -80,7 +73,11 @@ def show_status(save, genre):
 def cmd_genres(_):
     for name in genres.names():
         g = genres.load(name)
-        print(f"{name}：{g.meta['name']}（{g.total_turns} 回合）")
+        print(f"{name}：{g.meta['name']}（{g.total_turns} 回合，{'開放世界' if g.open else '完整劇本'}）")
+
+
+def cmd_ui(args):
+    web.serve(args.port)
 
 
 def cmd_list(_):
@@ -89,9 +86,7 @@ def cmd_list(_):
 
 def cmd_new(args):
     g = genres.load(args.genre)
-    save = Save.create(args.save, st.create(g, args.name), secrets.draw(g, args.seed))
-    opening = turns.start(save, g)
-    save.write(g)
+    save, opening = turns.new_game(args.save, g, args.name, args.seed)
     print(f"《{g.meta['name']}》\n{g.meta['opening']}")
     _chapter(opening)
     show_options(save, g)
@@ -99,14 +94,41 @@ def cmd_new(args):
 
 def _open(name):
     save = Save.load(name)
-    return save, genres.load(save.state["genre"])
+    return save, save.genre
+
+
+def cmd_expand(args):
+    save, g = _open(args.save)
+    try:
+        text = Path(args.file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise GameError(f"讀不到草稿：{e}") from None
+    g, opening = turns.expand(save, g, text)
+    save.write()
+    _chapter(opening)
+    show_options(save, g)
+
+
+def cmd_check(args):
+    g = genres.load(args.genre)
+    print(f"{g.meta['name']}：格式檢查通過（{'開放世界' if g.open else '完整劇本'}，{g.total_turns} 回合）")
+    report = audit.simulate(g)
+    r = report["results"]
+    print(f"行動結果：成功 {r['success']:.0%}、失敗 {r['fail']:.0%}、遭拒 {r['refuse']:.0%}")
+    print("線索取得率：" + "、".join(f"{k} {v:.0%}" for k, v in report["clues"].items()))
+    if report["solved"]:
+        print(f"可判斷出答案：亂選 {report['solved']['random']:.0%}、認真查 {report['solved']['focused']:.0%}")
+    found = audit.problems(report)
+    if found:
+        raise GameError("體檢發現問題：\n" + "\n".join(f"  ・{x}" for x in found))
+    print("體檢通過。")
 
 
 def cmd_act(args):
     save, g = _open(args.save)
     action = turns.choose(save, g, args.choice, args.text, args.action)
     result = turns.act(save, g, action, args.text)
-    save.write(g)
+    save.write()
     show_result(result)
     show_options(save, g)
 
@@ -115,13 +137,13 @@ def cmd_actions(args):
     save, g = _open(args.save)
     turns._require(save, "play")
     for a in rules.available(save.state, g):
-        print(f"{a['id']}：{a['name']}{_tag(a, g, save.state)}")
+        print(f"{a['id']}：{a['name']}{rules.tag(a, save.state, g)}")
 
 
 def cmd_use(args):
     save, g = _open(args.save)
     result = turns.use(save, g, args.item)
-    save.write(g)
+    save.write()
     print(result["text"])
     _changes(result["changes"])
     show_options(save, g)
@@ -130,7 +152,7 @@ def cmd_use(args):
 def cmd_guess(args):
     save, g = _open(args.save)
     turns.guess(save, g, args.target)
-    save.write(g)
+    save.write()
     show_options(save, g)
 
 
@@ -202,6 +224,8 @@ def main(argv=None) -> int:
         return q
 
     add("genres", cmd_genres, "列出題材", save=False)
+    add("check", cmd_check, "體檢題材包：格式、可解性、難度", save=False).add_argument("genre")
+    add("ui", cmd_ui, "開啟網頁介面", save=False).add_argument("--port", type=int, default=8765)
     add("list", cmd_list, "列出存檔", save=False)
     q = add("new", cmd_new, "開新局")
     q.add_argument("genre", help="題材名稱")
@@ -212,6 +236,7 @@ def main(argv=None) -> int:
     q.add_argument("--text", default="", help="玩家的自由輸入原文")
     q.add_argument("--as", dest="action", help="把自由輸入指定為某個行動代號")
     add("actions", cmd_actions, "列出目前可做的所有行動代號")
+    add("expand", cmd_expand, "加寫一章（限開放世界）").add_argument("file", help="草稿 TOML 路徑")
     add("use", cmd_use, "使用物品（不耗回合）").add_argument("item", help="物品名稱")
     add("guess", cmd_guess, "最終指認").add_argument("target", help="人名，或 none 放棄")
     add("status", cmd_status, "查看狀態")

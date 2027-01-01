@@ -5,6 +5,7 @@
 ## 開局
 1. `python3 -m engine genres` 列出題材，請玩家選題材、主角名字。
 2. `python3 -m engine new <存檔名> <題材> --name <主角名>`；續玩用 `load <存檔名>`。不要使用 `--seed`。
+   玩家想用自己的一段話開新故事時，改讀 `docs/create.md` 照做。
 3. 選定後才讀 `genres/<題材>/rules.md` 與 `style.md`。不讀其他題材，**遊玩時不讀 `secrets.toml`**。
 
 ## 每回合
@@ -23,4 +24,5 @@
 
 ## 存檔與開發
 - 引擎顯示「章結束」時，提交並推送 `saves/<存檔名>/`。
-- 改程式或題材包後執行 `python3 -m unittest`。`engine/` 不可出現題材專有內容。新增題材見 `README.md`。
+- 引擎顯示「可以用 expand 加寫」時，讀 `docs/expand.md`，依玩家走向加寫下一章。沒有這行提示就是完整劇本，不可加寫。
+- 改程式或題材包後執行 `python3 -m engine check <題材>` 與 `python3 -m unittest`。`engine/` 不可出現題材專有內容。新增題材見 `README.md`。

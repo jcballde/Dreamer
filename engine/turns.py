@@ -1,7 +1,8 @@
 """回合流程：產生選項、解讀輸入、推進回合與章節、指認與結局。"""
 import random
 
-from . import GameError, items, rules, secrets, state as st
+from . import GameError, expansion, genre as genres, items, rules, secrets, state as st
+from .storage import Save
 
 OPTION_COUNT = 3
 
@@ -36,7 +37,7 @@ def _enter_chapter(save, genre, rng) -> dict:
     number = st.chapter(save.state, genre)
     chapter = genre.chapters[number - 1]
     changes = st.apply(save.state, genre, chapter.get("effects", {}), rng, save.sealed)
-    save.log.append({"type": "chapter", "chapter": number, "gained": []})
+    save.log.append({"type": "chapter", "chapter": number, "changes": changes, "gained": []})
     return {"number": number, "title": chapter["title"], "text": chapter["intro"], "changes": changes}
 
 
@@ -45,6 +46,14 @@ def start(save, genre) -> dict:
     opening = _enter_chapter(save, genre, rng)
     _pick_options(save, genre, rng)
     return opening
+
+
+def new_game(name: str, genre, player: str, seed: str | None = None):
+    """建立存檔並進入第一章，傳回 (存檔, 章節開場)。"""
+    save = Save.create(name, st.create(genre, player), secrets.draw(genre, seed), genre)
+    opening = start(save, genre)
+    save.write()
+    return save, opening
 
 
 def match(text: str, state: dict, genre) -> dict:
@@ -101,9 +110,10 @@ def act(save, genre, action: dict, text: str = "") -> dict:
     gained = [v for group in ("clues", "facts") for k, v in state[group].items() if k not in known]
     save.log.append({
         "type": "turn", "turn": state["turn"], "chapter": number, "action": action["name"],
-        "input": text.strip(), "result": result["result"], "detail": result["detail"],
+        "input": text.strip(), "result": result["result"], "label": result["label"],
+        "detail": result["detail"],
         "text": result["text"], "changes": result["changes"] + result["upkeep"],
-        "event": event and event["text"], "gained": gained,
+        "event": event and event["text"], "event_changes": event["changes"] if event else [], "gained": gained,
         "stats": dict(state["stats"]), "relations": dict(state["relations"]),
     })
     result["chapter_end"] = number if state["turn"] % genre.meta["turns_per_chapter"] == 0 else None
@@ -131,6 +141,44 @@ def use(save, genre, name: str) -> dict:
     save.log.append({"type": "use", "chapter": st.chapter(save.state, genre),
                      "item": genre.items[item]["name"], "changes": changes, "gained": []})
     return {"text": effect["text"], "changes": changes}
+
+
+def next_chapter(state: dict, genre) -> int | None:
+    """現在可以加寫第幾章；不能加寫時傳回 None。
+
+    只有章節剛結束、新章還沒行動時可以，而且每章一次：改寫眼前這章，或在最後一章之後續寫。
+    """
+    per = genre.meta["turns_per_chapter"]
+    if not genre.open or not state["turn"] or state["turn"] % per or state["phase"] == "over":
+        return None
+    number = state["turn"] // per + 1
+    if number > genre.meta["expand"]["max_chapters"] or number in [a["chapter"] for a in genre.added]:
+        return None
+    return number
+
+
+def expand(save, genre, text: str):
+    """加入一章，傳回 (新的題材物件, 章節開場)。不合格就報錯，存檔不變。"""
+    if not genre.open:
+        raise GameError("這個題材是完整劇本，開局後不能加寫。")
+    _require(save, "play", "guess")
+    state, number = save.state, next_chapter(save.state, genre)
+    if number is None:
+        raise GameError("現在不能加寫：只能在一章剛結束、下一章還沒行動時加寫，每章一次，且不超過章數上限。")
+    grown = genres.Genre(genre.id, genre.texts,
+                         genre.added + [{"chapter": number, "draft": expansion.parse(text)}])
+    for k, n in grown.npcs.items():
+        state["relations"].setdefault(k, n["trust"])
+    rng = _rng(save)
+    if state["phase"] == "guess":
+        state["phase"] = "play"
+        opening = _enter_chapter(save, grown, rng)
+    else:
+        chapter = grown.chapters[number - 1]
+        opening = {"number": number, "title": chapter["title"], "text": chapter["intro"], "changes": []}
+    _pick_options(save, grown, rng)
+    save.genre = grown
+    return grown, opening
 
 
 def can_guess(state: dict, genre) -> bool:

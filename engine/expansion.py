@@ -1,0 +1,80 @@
+"""中途加寫章節：只開放給 story = open 的題材包。
+
+加寫的內容來自引擎外部，所以限制比題材包嚴格：只能新增，不能覆寫；
+不能碰隱藏設定、數值定義、判定規則與結局；給的好處有上限，且必須經過擲骰。
+"""
+import tomllib
+
+from . import GameError, dice
+
+LIMITS = {"max_chapters", "stat", "trust", "item", "bonus"}
+TABLES, LISTS = ("locations", "npcs", "items", "facts"), ("actions", "events")
+GROUPS = ("stat", "trust", "item")
+
+
+def _need(ok, message):
+    if not ok:
+        raise GameError(f"加寫章節：{message}")
+
+
+def parse(text: str) -> dict:
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise GameError(f"加寫章節 TOML 格式錯誤：{e}") from None
+
+
+def _gains(effects: dict, limits: dict, where: str) -> bool:
+    """檢查好處的上限，傳回這組效果有沒有好處。"""
+    good = bool(effects.get("clue"))
+    for group in GROUPS:
+        for value in effects.get(group, {}).values():
+            top = dice.highest(value)
+            _need(top <= limits[group], f"{where} 的 {group} 最多 +{limits[group]}，現在是 +{top}")
+            good = good or top > 0
+    return good
+
+
+def inspect(draft: dict, limits: dict):
+    """檢查單一章節草稿本身；引用是否存在由題材包檢查負責。"""
+    allowed = {"chapter", *TABLES, *LISTS}
+    _need(set(draft) <= allowed, f"不能包含 {sorted(set(draft) - allowed)}，只能有 {sorted(allowed)}")
+    _need(set(draft.get("chapter", {})) == {"title", "intro"}, "chapter 必須剛好有 title 與 intro")
+    _need(draft.get("actions"), "至少要有一個 actions")
+    for a in draft["actions"]:
+        where = f"行動 {a.get('id')}"
+        good = [_gains(a.get(k, {}), limits, where) for k in ("success", "fail")]
+        _need(not any(good) or "stat" in a, f"{where} 有好處就必須設 stat 與 difficulty，不能免擲骰")
+        _need(not a.get("success", {}).get("clue") or a.get("once"), f"{where} 給 clue 必須設 once")
+        _need(0 < a.get("weight", 1) <= 5, f"{where} 的 weight 須介於 1 到 5")
+    for e in draft.get("events", []):
+        _need(not e.get("effects", {}).get("clue"), "事件不能直接給 clue")
+        _gains(e.get("effects", {}), limits, "事件")
+    for k, i in draft.get("items", {}).items():
+        _gains(i.get("use", {}), limits, f"物品 {k}")
+        _need(all(v <= limits["bonus"] for v in i.get("bonus", {}).values()),
+              f"物品 {k} 的 bonus 最多 +{limits['bonus']}")
+    for k, n in draft.get("npcs", {}).items():
+        _need(0 <= n.get("trust", -1) <= 50, f"NPC {k} 的初始 trust 須介於 0 到 50")
+
+
+def merge(content: dict, entry: dict, genre):
+    """把 {"chapter": 章數, "draft": 草稿} 併入題材內容。"""
+    _need(genre.open, "這個題材是完整劇本，開局後不能加寫。")
+    number, draft = entry["chapter"], entry["draft"]
+    try:
+        inspect(draft, genre.meta["expand"])
+    except (AttributeError, TypeError) as e:
+        raise GameError(f"加寫章節：欄位型別錯誤（{e}）") from None
+    for table in TABLES:
+        target = content.setdefault(table, {})
+        clash = set(target) & set(draft.get(table, {}))
+        _need(not clash, f"{table} 代號已存在，不能覆寫：{sorted(clash)}")
+        target.update(draft.get(table, {}))
+    for name in LISTS:
+        content.setdefault(name, []).extend(draft.get(name, []))
+    chapters = content["chapters"]
+    if number > len(chapters):
+        chapters.append(draft["chapter"])
+    else:  # 只換標題與開場；原本的章首效果已經生效，予以保留
+        chapters[number - 1] = chapters[number - 1] | draft["chapter"]

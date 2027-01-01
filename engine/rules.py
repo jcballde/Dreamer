@@ -27,6 +27,18 @@ def available(state: dict, genre) -> list[dict]:
     ]
 
 
+def tag(action: dict, state: dict, genre) -> str:
+    """選項後面的判定說明。"""
+    bits = []
+    if "stat" in action:
+        bonus = items.bonus(state["items"], genre.items, action["stat"])
+        value = state["stats"][action["stat"]]
+        bits.append(f"{genre.stats[action['stat']]['name']} {value}{f'{bonus:+d}' if bonus else ''}"
+                    f"，難度：{action['difficulty']}")
+    bits += [f"消耗{genre.stats[k]['name']} {v}" for k, v in action.get("cost", {}).items()]
+    return f"（{'；'.join(bits)}）" if bits else ""
+
+
 def resolve(action: dict, state: dict, genre, rng, sealed: dict) -> dict:
     """執行一個行動：NPC 拒絕 → 付代價 → 擲骰 → 套用結果。"""
     npc = action.get("npc")

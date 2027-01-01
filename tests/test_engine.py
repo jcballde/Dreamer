@@ -4,11 +4,15 @@ import json
 import os
 import random
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from engine import GameError, dice, genre as genres, relations, rules, secrets, state as st, turns
+from engine import GameError, audit, dice, genre as genres, relations, rules, secrets, state as st, turns, web
 from engine.__main__ import main
 from engine.storage import Save
 
@@ -30,9 +34,9 @@ class Base(unittest.TestCase):
 
     def new(self, genre="wuxia", seed="s", name="t"):
         g = genres.load(genre)
-        save = Save.create(name, st.create(g, "測試"), secrets.draw(g, seed))
+        save = Save.create(name, st.create(g, "測試"), secrets.draw(g, seed), g)
         turns.start(save, g)
-        save.write(g)
+        save.write()
         return save, g
 
 
@@ -202,6 +206,135 @@ class Mechanics(Base):
         self.assertEqual(Save.load("t").state["turn"], 0)
 
 
+# 直接取用說明文件的範例，確保範例真的能用
+DRAFT = (genres.ROOT.parent / "docs/expand.md").read_text().split("```toml\n")[1].split("```")[0]
+
+
+class Expansion(Base):
+    def advance(self, count):
+        for _ in range(count):
+            self.assertEqual(self.cli("act", "t", "1")[0], 0)
+
+    def expand(self, text=DRAFT):
+        path = self.root / "draft.toml"
+        path.write_text(text)
+        return self.cli("expand", "t", str(path))
+
+    def test_rewrites_next_chapter_and_persists(self):
+        self.new()
+        self.assertEqual(self.expand()[0], 1)  # 開局不行
+        self.advance(5)
+        sealed = (self.root / "t/secret.sealed").read_bytes()
+        code, out = self.expand()
+        self.assertEqual(code, 0, out)
+        self.assertIn("冰下暗道", out)
+        self.assertEqual(self.expand()[0], 1)  # 每章一次
+        ids = self.cli("actions", "t")[1]
+        self.assertIn("tunnel_search", ids)
+        self.assertIn("chat_monk", ids)
+        self.assertEqual(Save.load("t").state["relations"]["monk"], 30)
+        self.advance(5)
+        self.assertIn("第 2 章　冰下暗道", self.cli("summary", "t")[1])
+        self.assertEqual((self.root / "t/secret.sealed").read_bytes(), sealed)
+
+    def test_extends_past_last_chapter_up_to_limit(self):
+        self.new()
+        self.advance(20)
+        self.assertEqual(Save.load("t").state["phase"], "guess")
+        for n in range(5, 9):
+            text = DRAFT.replace("tunnel", f"tunnel{n}").replace("monk", f"monk{n}")
+            code, out = self.expand(text)
+            self.assertEqual(code, 0, out)
+            self.advance(5)
+        self.assertEqual(Save.load("t").state["turn"], 40)
+        self.assertEqual(self.expand(DRAFT)[0], 1)
+        self.assertEqual(self.cli("guess", "t", "none")[0], 0)
+
+    def test_bad_drafts_change_nothing(self):
+        self.new()
+        self.advance(5)
+        before = (self.root / "t/state.json").read_bytes()
+        bad = [
+            "x = [", DRAFT + "\n[stats.hp]\nmax = 99", DRAFT + "\n[[candidates]]\nid = 'x'",
+            DRAFT + "\n[[endings]]\ntitle = 'x'", DRAFT.replace("fame = 1", "fame = 9"),
+            DRAFT.replace("fame = 1", 'fame = "3d6"'), DRAFT.replace("npcs.monk", "npcs.lu"),
+            DRAFT.replace('"tunnel_search"', '"rest"'), DRAFT.replace('difficulty = "中"', 'difficulty = "送分"'),
+            DRAFT.replace('stat = "wit"\ndifficulty = "中"\n', ""), DRAFT.replace('at = "tunnel"', 'at = "moon"'),
+            DRAFT.replace("weight = 3", "cost = { qi = -3 }"), DRAFT.replace("trust = 30", "trust = 99"),
+            DRAFT + "\n[[events]]\ntext = 'x'\neffects = { clue = ['wound'] }",
+            DRAFT.replace('intro = "渡', 'effects = { stat = { fame = 1 } }\nintro = "渡'),
+            DRAFT + "\n[items]\ngem = 3", "chapter = 1", "",
+        ]
+        for text in bad:
+            code, out = self.expand(text)
+            self.assertEqual(code, 1, text[-80:])
+            self.assertIn("錯誤", out)
+        self.assertEqual((self.root / "t/state.json").read_bytes(), before)
+
+    def test_scripted_genre_refuses(self):
+        self.new("mystery")
+        self.advance(5)
+        code, out = self.expand()
+        self.assertEqual(code, 1)
+        self.assertIn("完整劇本", out)
+
+    def test_story_type_and_script_are_frozen(self):
+        self.new("mystery")
+        with mock.patch.object(genres, "ROOT", self.root / "nowhere"):
+            self.assertFalse(Save.load("t").genre.open)  # 不再依賴 genres/
+        path = self.root / "t/script.json"
+        path.write_text(path.read_text().replace("scripted", "open"))
+        with self.assertRaises(GameError):
+            Save.load("t")
+
+
+class Web(Base):
+    def setUp(self):
+        super().setUp()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def call(self, path, body=None, **headers):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(self.url + path, data, {"Content-Type": "application/json"} | headers)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, e.read().decode()
+
+    def test_full_game_without_leak(self):
+        g = genres.load("mystery")
+        code, raw = self.call("/api/new", {"genre": "mystery", "save": "t", "name": "甲"})
+        for _ in range(20):
+            self.assertEqual(code, 200, raw)
+            self.assertFalse(any(c["truth"] in raw for c in g.candidates))
+            self.assertNotIn(Save.load("t").sealed["seed"], raw)
+            game = json.loads(raw)
+            self.assertEqual(len(game["options"]), 3)
+            code, raw = self.call("/api/act", {"save": "t", "seq": game["seq"], "choice": "1"})
+        game = json.loads(raw)
+        self.assertEqual((game["phase"], len(game["candidates"])), ("guess", 4))
+        code, raw = self.call("/api/guess", {"save": "t", "seq": game["seq"], "target": "none"})
+        self.assertEqual(json.loads(raw)["phase"], "over")
+
+    def test_stale_screen_and_bad_requests(self):
+        self.new()
+        seq = Save.load("t").state["seq"]
+        self.assertEqual(self.call("/api/act", {"save": "t", "seq": seq, "choice": "1"})[0], 200)
+        self.assertEqual(self.call("/api/act", {"save": "t", "seq": seq, "choice": "1"})[0], 400)
+        self.assertEqual(Save.load("t").state["turn"], 1)
+        self.assertEqual(self.call("/api/act", [1])[0], 400)
+        self.assertEqual(self.call("/api/act", {"save": 5})[0], 400)
+        self.assertEqual(self.call("/api/game?save=../x")[0], 400)
+        self.assertEqual(self.call("/api/home", Origin="http://evil.example")[0], 403)
+        self.assertEqual(self.call("/api/home", Host="evil.example")[0], 403)
+
+
 class Packs(unittest.TestCase):
     def test_engine_has_no_genre_words(self):
         source = "".join(p.read_text() for p in (genres.ROOT.parent / "engine").glob("*.py"))
@@ -219,6 +352,23 @@ class Packs(unittest.TestCase):
             for clue in g.clues.values():
                 values = [c["traits"][clue["trait"]] for c in g.candidates]
                 self.assertTrue(all(values.count(v) >= 2 for v in values))
+
+    def test_packs_pass_audit(self):
+        for name in genres.names():
+            self.assertEqual(audit.problems(audit.simulate(genres.load(name))), [], name)
+
+    def test_scripted_pack_needs_evidence_and_backup_clues(self):
+        g = genres.load("mystery")
+        def broken(file, old, new):
+            self.assertIn(old, g.texts[file])
+            return g.texts | {file: g.texts[file].replace(old, new)}
+        for texts in (broken("secrets", 'drug = "yan_drug"', ""),
+                      broken("secrets", "[evidence.", "[unused."),
+                      broken("content", 'fact = ["yan_drug"]', "fact = []"),
+                      broken("content", 'clue = ["knot"]', "clue = []"),
+                      broken("secrets", 'trait = "drug"', 'trait = "height"')):
+            with self.assertRaises(GameError):
+                genres.Genre("mystery", texts)
 
     def test_answers_are_evenly_drawn(self):
         for name in genres.names():

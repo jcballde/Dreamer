@@ -1,8 +1,9 @@
 """載入題材包並檢查格式，讓題材作者在開局前就看到錯誤。"""
 import tomllib
+from copy import deepcopy
 from pathlib import Path
 
-from . import GameError, dice
+from . import GameError, dice, expansion
 
 ROOT = Path(__file__).resolve().parent.parent / "genres"
 FILES = ("genre", "stats", "checks", "content", "secrets")
@@ -29,16 +30,19 @@ def _fill(value, name: str):
 
 
 class Genre:
-    def __init__(self, folder: Path):
-        self.id = folder.name
+    """texts 是題材包各檔原文；added 是這一局中途加入的章節。兩者都會隨存檔保存。"""
+
+    def __init__(self, name: str, texts: dict, added: list | tuple = ()):
+        self.id, self.texts, self.added = name, texts, list(added)
         try:
-            data = {f: tomllib.loads((folder / f"{f}.toml").read_text(encoding="utf-8")) for f in FILES}
-        except FileNotFoundError as e:
-            raise GameError(f"題材包「{self.id}」缺少檔案：{Path(e.filename).name}") from None
+            data = {f: tomllib.loads(texts[f]) for f in FILES}
         except tomllib.TOMLDecodeError as e:
             raise GameError(f"題材包「{self.id}」TOML 格式錯誤：{e}") from None
         try:
             self.meta, self.checks, content = data["genre"], data["checks"], data["content"]
+            for entry in self.added:
+                expansion.merge(content, deepcopy(entry), self)
+            self.evidence = data["secrets"].get("evidence", {})
             self.labels, self.stats = self.meta["labels"], data["stats"]
             self.npcs, self.items = content["npcs"], content.get("items", {})
             self.locations, self.facts = content["locations"], content.get("facts", {})
@@ -62,6 +66,10 @@ class Genre:
                 for k, n in self.npcs.items()]
 
     @property
+    def open(self) -> bool:
+        return self.meta["story"] == "open"
+
+    @property
     def total_turns(self) -> int:
         return self.meta["turns_per_chapter"] * len(self.chapters)
 
@@ -83,7 +91,7 @@ class Genre:
         self._refs(where, e.get("trust", {}), set(self.npcs) | ({"*"} if npc else set()), "NPC")
         for group in ("stat", "item", "trust"):
             for v in e.get(group, {}).values():
-                dice.roll(v, _Probe())
+                dice.highest(v)
 
     def _when(self, where, w):
         self._refs(where, w, CONDITIONS, "條件欄位")
@@ -99,6 +107,10 @@ class Genre:
         self._refs("genre", [self.meta["start_location"]], self.locations, "地點")
         self._refs("genre", self.meta.get("start_items", {}), self.items, "物品")
         self._refs("genre", [self.meta["default_free"]], self.actions, "行動")
+        self._need(self.meta["story"] in ("open", "scripted"), "story 只能是 open 或 scripted")
+        if self.open:
+            self._need(set(self.meta["expand"]) == expansion.LIMITS,
+                       f"story = open 時，expand 必須剛好有這些欄位：{sorted(expansion.LIMITS)}")
         self._effects("upkeep", self.meta.get("upkeep", {}))
         for k, s in self.stats.items():
             self._need(s["min"] <= s["initial"] <= s["max"], f"數值 {k} 的初始值超出範圍")
@@ -126,6 +138,8 @@ class Genre:
             self._refs(where, a, ACTION_KEYS, "欄位")
             self._need("name" in a and "kind" in a, f"{where} 缺少 name 或 kind")
             self._refs(where, a.get("cost", {}), self.stats, "數值")
+            self._need(all(type(v) is int and v > 0 for v in a.get("cost", {}).values()),
+                       f"{where} 的 cost 必須是正整數")
             self._when(where, a.get("when", {}))
             if "at" in a:
                 self._refs(where, [a["at"]], self.locations, "地點")
@@ -161,16 +175,52 @@ class Genre:
                 self._need(c["traits"][clue["trait"]] in clue["text"], f"clue {k} 缺少 {c['id']} 對應的文字")
         prints = {tuple(c["traits"][x["trait"]] for x in self.clues.values()) for c in self.candidates}
         self._need(len(prints) == len(self.candidates), "有候選無法靠 clue 區分，謎題無解")
+        given = {c for a in self.actions.values() for c in a["success"].get("clue", [])}
+        self._need(given >= set(self.clues), f"沒有任何行動能取得 clue：{sorted(set(self.clues) - given)}")
+        if not self.open:
+            self._need(self.evidence, "story = scripted 必須在 secrets.toml 填寫 evidence")
+        if self.evidence:
+            self._validate_evidence()
+        if not self.open:
+            self._validate_script()
 
+    def _validate_evidence(self):
+        """每位候選的每項特徵，都必須有玩家看得到的依據。"""
+        given = {f for a in self.actions.values() for f in a["success"].get("fact", [])}
+        for c in self.candidates:
+            for trait in {x["trait"] for x in self.clues.values()}:
+                source = self.evidence.get(c["id"], {}).get(trait)
+                where = f"{c['name']} 的特徵 {trait}"
+                self._need(source, f"{where} 沒有填 evidence，玩家無從比對")
+                if source == "desc":
+                    self._need(c["id"] in self.npcs, f"{where} 標為 desc，但沒有同代號的 NPC")
+                else:
+                    self._refs(where, [source], self.facts, "fact")
+                    self._need(source in given, f"{where} 的依據 {source} 沒有任何行動能取得")
 
-class _Probe:
-    """檢查骰式用的假亂數。"""
-    @staticmethod
-    def randint(low, high):
-        return low
+    def _validate_script(self):
+        """完整劇本的額外要求：旗標都有來源，而且漏掉任何一條 clue 仍解得開。"""
+        flags, wanted = set(), set()
+        blocks = [e for a in self.actions.values() for e in (a["success"], a.get("fail", {}))]
+        blocks += [e.get("effects", {}) for e in self.events + self.chapters]
+        for b in blocks:
+            flags |= set(b.get("flag", []))
+        for x in [*self.actions.values(), *self.events, *self.endings]:
+            wanted |= set(x.get("when", {}).get("flags", []))
+        self._need(wanted <= flags, f"有條件用到、卻沒有來源的旗標：{sorted(wanted - flags)}")
+        for lost in self.clues:
+            left = [x["trait"] for k, x in self.clues.items() if k != lost]
+            prints = {tuple(c["traits"][t] for t in left) for c in self.candidates}
+            self._need(len(prints) == len(self.candidates), f"漏掉 clue {lost} 就無解，請增加備援線索")
 
 
 def load(name: str) -> Genre:
     if name not in names():
         raise GameError(f"沒有題材「{name}」。可用題材：{'、'.join(names())}")
-    return Genre(ROOT / name)
+    texts = {}
+    for f in FILES:
+        try:
+            texts[f] = (ROOT / name / f"{f}.toml").read_text(encoding="utf-8")
+        except FileNotFoundError:
+            raise GameError(f"題材包「{name}」缺少檔案：{f}.toml") from None
+    return Genre(name, texts)
