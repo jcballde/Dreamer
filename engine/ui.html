@@ -464,6 +464,7 @@ function render(g) {
   if (g.phase === "over") $("accuse").append(btn("回到首頁", () => location.hash = "", "primary"));
 
   $("side").replaceChildren(...[
+    backend.ask && g.phase !== "over" && aiSwitch(),
     block(g.player, g.stats.map(s => {
       const fill = el("i"); fill.style.width = `${(s.value - s.min) / (s.max - s.min) * 100}%`;
       return el("li", "stat", null, el("span", "", s.name), el("span", "bar", null, fill), el("b", "", `${s.value}/${s.max}`));
@@ -526,9 +527,19 @@ async function writeChapter() {
 }
 const stories = (g, before = Infinity) => Object.entries(g.story ?? {}).map(([id, text]) => [+id, text]).filter(([id]) => id < before).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const lastTurn = () => game?.history.findLast(h => h.type === "turn");
+// 遊玩中隨時切換；關掉時，仍可只挑想看的回合請 Claude 描寫
+function aiSwitch() {
+  const box = el("input"); box.type = "checkbox"; box.id = "ai-now"; box.checked = $("ai-on").checked;
+  box.onchange = () => {
+    $("ai-on").checked = box.checked; $("ai-on").onchange();
+    if (!box.checked) writing?.abort();
+    offerChapter(); showQuota(); if (!writing) offerStory();
+  };
+  return el("label", "check", null, box, "由 Claude 敘事");
+}
 function offerStory() {
   const h = lastTurn();
-  if (h && backend.ask && left() && !game.story?.[h.id] && game.phase !== "over") $("ai").replaceChildren(btn("請 Claude 描寫上一回合", () => { telling = tell(); }));
+  if (h && backend.ask && left() && !game.story?.[h.id] && game.phase !== "over") $("ai").replaceChildren(btn("請 Claude 描寫這一回合", () => { telling = tell(); }));
 }
 async function tell() {
   const g = game, h = lastTurn(), body = h && document.querySelector(`.body[data-id="${h.id}"]`);
@@ -572,7 +583,7 @@ async function send(command, body) {
     const note = $("ai").textContent;
     panel(false); render(g);
     if (!backend.ask && body.text) $("ai").textContent = note;
-    if (command === "act" && aiOn()) telling = tell();
+    if (command === "act") { if (aiOn()) telling = tell(); else offerStory(); }
   } catch (e) { if (game === from) await open(from.save, e.message); }
   finally { busy = false; lock(false); }
 }

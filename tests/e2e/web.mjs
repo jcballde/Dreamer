@@ -127,6 +127,17 @@ await phone.waitForFunction(() => document.getElementById("story").textContent.i
 assert.equal(budget(), spent + 3); assert.equal(drafts, 2); assert.equal(await phone.textContent("#grow"), ""); assert.match(await phone.textContent("#story"), /Claude 敘事/);
 await idle(phone);
 for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
+// 遊玩中關掉敘事：不再自動呼叫，但可單獨請 Claude 描寫這一回合；再打開就恢復
+{
+  const n = prompts.length, act = async () => { const t = await progress(phone); await phone.click("#options button >> nth=0"); await moved(phone, t); };
+  await phone.click("#toggle"); await phone.click("#ai-now");
+  if (shots) await phone.screenshot({ path: join(shots, "web-switch.png") });
+  await phone.click("#toggle"); await act();
+  await phone.waitForSelector("#ai button"); assert.equal(prompts.length, n);
+  await phone.click("#ai button"); await idle(phone); assert.equal(prompts.length, n + 1);
+  await phone.click("#toggle"); await phone.click("#ai-now"); await phone.click("#toggle");
+  await act(); await idle(phone); assert.equal(prompts.length, n + 2);
+}
 // 每日次數用完：照常能玩、不再呼叫 Claude；另一台裝置看到同一份次數；隔天補滿
 await phone.click("#back"); await phone.selectOption("#limit", "10");
 await phone.waitForFunction(() => document.getElementById("limit-note").textContent.includes("今天已用"));
