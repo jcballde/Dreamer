@@ -159,6 +159,9 @@ class Genre:
             self._refs(f"NPC {k}", n.get("rivals", []), self.npcs, "NPC")
             self._refs(f"NPC {k}", [n["home"]], self.locations, "地點")
             self._need({"name", "desc", "trust", "refuse"} <= set(n), f"NPC {k} 欄位不完整")
+            self._refs(f"NPC {k}", n.get("tags", []), self.meta.get("npc_tags", []), "人物類型")
+            self._refs(f"NPC {k}", n.get("views", {}), {o["id"] for c in self.creation for o in c["options"]}, "創角選項")
+            self._need(all(type(v) is int for v in n.get("views", {}).values()), f"NPC {k} 的 views 必須是整數")
         for k, i in self.items.items():
             self._need(not i.get("skill") or "skill" in self.labels, "有 skill 物品時，labels 要有 skill")
             self._refs(f"物品 {k}", i.get("bonus", {}), self.stats, "數值")
@@ -218,6 +221,10 @@ class Genre:
             for o in options:
                 self._need(isinstance(o["name"], str) and isinstance(o["desc"], str), f"創角選項 {o['id']} 欄位不完整")
                 self._effects(f"創角選項 {o['id']}", o.get("effects", {}))
+                self._need("trust" not in o.get("effects", {}), f"創角選項 {o['id']} 不能指名影響某人，請改用 attitudes")
+                self._refs(f"創角選項 {o['id']}", o.get("attitudes", {}), self.meta.get("npc_tags", []), "人物類型")
+                self._need(all(type(v) is int for v in o.get("attitudes", {}).values()), f"創角選項 {o['id']} 的 attitudes 必須是整數")
+                self._need(not o.get("attitudes") or o.get("regard"), f"創角選項 {o['id']} 有 attitudes 就要寫 regard")
         for e in self.endings:
             self._when(f"結局 {e['title']}", e.get("when", {}))
         for what, rows in (("目標", self.goals), ("尾聲", self.epilogues)):

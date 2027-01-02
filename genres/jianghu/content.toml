@@ -8,6 +8,7 @@ valley = "忘憂谷"
 
 [npcs.mo]
 name = "老莫"
+tags = ["市井"]
 desc = "清溪鎮的說書人。天南地北的事都知道一點，真真假假。"
 trust = 45
 home = "town"
@@ -15,6 +16,8 @@ refuse = "老莫把醒木一拍：「欲知後事如何，今兒個不說了。�
 
 [npcs.gu]
 name = "顧雲松"
+tags = ["名門"]
+views = { hunter = 3, performer = 0, orphan = 3 }  # 他看人品，不看出身
 desc = "落霞派掌門。劍法名動一方，收徒極嚴，最看重人品。"
 trust = 30
 home = "mount"
@@ -23,6 +26,8 @@ refuse = "顧雲松微微搖頭：「時候未到，下山去吧。」"
 
 [npcs.qin]
 name = "秦昭"
+tags = ["官府"]
+views = { orphan = 0 }  # 他辦錯過案，不肯先入為主
 desc = "臨江城的捕頭。辦案鐵面無私，手上的懸賞永遠發不完。"
 trust = 35
 home = "city"
@@ -31,6 +36,7 @@ refuse = "秦昭頭也不抬，翻過一頁卷宗：「衙門重地，閒人請�
 
 [npcs.tu]
 name = "屠九娘"
+tags = ["綠林"]
 desc = "黑風寨主。劫富也收過路錢，對自家弟兄極講義氣。"
 trust = 30
 home = "fort"
@@ -39,6 +45,7 @@ refuse = "屠九娘把酒碗往桌上一頓：「憑你也配跟老娘開口？�
 
 [npcs.ye]
 name = "葉半夏"
+tags = ["醫者"]
 desc = "忘憂谷的醫者。診金隨人給，規矩卻一條也不讓。"
 trust = 35
 home = "valley"
@@ -82,16 +89,15 @@ name = "黑風令"
 desc = "口才＋1"
 bonus = { speech = 1 }
 
-# slot 相同的只算最好的一件；skill = true 會列在「武學」
+# slot 相同的只算最好的一件；skill = true 會列在「武學」；key = true 是不能使用的重要道具
 [items.old_sword]
 name = "舊劍"
-desc = "又沉又偏，怎麼使都不順手。武藝−1，有更好的兵器時不影響"
-slot = "兵器"
-bonus = { arm = -1 }
+desc = "又沉又偏，現在還沒辦法拿來當兵器"
+key = true
 
 [items.zhaoshui]
 name = "照水劍"
-desc = "還是那把舊劍，如今握在手裡剛剛好。武藝＋2"
+desc = "還是那把舊劍，如今握在手裡剛剛好。可以當兵器用，武藝＋2"
 slot = "兵器"
 bonus = { arm = 2 }
 
@@ -201,44 +207,56 @@ title = "出身"
 [[creation.options]]
 id = "escort"
 name = "鏢局子弟"
-desc = "武藝＋1，秦昭對你印象不壞"
+desc = "武藝＋1"
+regard = "官府與商旅多半信得過你，綠林中人會多留個心眼"
 text = "你在鏢局長大，跟著叔伯走過幾趟短鏢。鏢局散了以後，你一個人上了路。"
-effects = { stat = { arm = 1 }, trust = { qin = 5 } }
+effects = { stat = { arm = 1 } }
+attitudes = { "官府" = 5, "商旅" = 5, "綠林" = -3 }
 
 [[creation.options]]
 id = "scholar"
 name = "落第書生"
 desc = "見識＋1，口才＋1"
+regard = "文人與官府願意聽你說話，綠林中人嫌你文弱"
 text = "你考了三回，三回落榜。收起書本那天，你忽然想看看書裡沒寫的地方。"
 effects = { stat = { wit = 1, speech = 1 } }
+attitudes = { "文人" = 5, "官府" = 3, "綠林" = -3 }
 
 [[creation.options]]
 id = "hunter"
 name = "山野獵戶"
 desc = "身法＋1，多帶一份金創藥"
+regard = "市井與行醫的人覺得你實在，名門大派常嫌你粗野"
 text = "你在山裡長大，認得獸徑，也認得風向。山下的人情世故，你還在學。"
 effects = { stat = { agility = 1 }, item = { salve = 1 } }
+attitudes = { "市井" = 3, "醫者" = 3, "名門" = -3 }
 
 [[creation.options]]
 id = "herbalist"
 name = "藥舖學徒"
-desc = "見識＋1，多帶一份金創藥，葉半夏對你印象不壞"
+desc = "見識＋1，多帶一份金創藥"
+regard = "行醫的人把你當自己人，市井百姓也樂意與你往來"
 text = "你在藥舖搗了六年的藥，手上的氣味洗也洗不掉。"
-effects = { stat = { wit = 1 }, item = { salve = 1 }, trust = { ye = 5 } }
+effects = { stat = { wit = 1 }, item = { salve = 1 } }
+attitudes = { "醫者" = 5, "市井" = 3 }
 
 [[creation.options]]
 id = "performer"
 name = "跑江湖賣藝的"
 desc = "口才＋1，身法＋1"
+regard = "市井與商旅跟你一見如故，名門大派多半看你不起"
 text = "你跟著戲班走過許多碼頭，翻得了筋斗，也接得住冷場。"
 effects = { stat = { speech = 1, agility = 1 } }
+attitudes = { "市井" = 5, "商旅" = 3, "名門" = -3 }
 
 [[creation.options]]
 id = "orphan"
 name = "山寨養大的孤兒"
-desc = "武藝＋1，屠九娘對你印象不壞，秦昭對你有戒心"
+desc = "武藝＋1"
+regard = "綠林中人視你如手足，官府與名門大派對你有戒心"
 text = "你不記得爹娘，只記得寨裡的火堆。後來寨子沒了，你學會不提這段。"
-effects = { stat = { arm = 1 }, trust = { tu = 8, qin = -5 } }
+effects = { stat = { arm = 1 } }
+attitudes = { "綠林" = 8, "官府" = -5, "名門" = -3 }
 
 [[creation]]
 id = "art"

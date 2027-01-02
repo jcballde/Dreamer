@@ -122,7 +122,7 @@ assert.match(await phone.textContent("#hero"), /夜行送信/);
 if (shots) await phone.screenshot({ path: join(shots, "web-hero.png"), fullPage: true });
 await phone.click("#start");
 await phone.waitForSelector("#options button");
-assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /跑江湖賣藝的.*怕水.*輕功/); assert.match(await phone.textContent("#story"), /戲班/); assert.match(await phone.textContent("#side"), /臨江城/); assert.match(await phone.textContent("#goal"), /主線：/); if (shots) { await phone.click("#toggle"); await phone.screenshot({ path: join(shots, "web-side.png") }); await phone.click("#toggle"); }
+assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /跑江湖賣藝的.*怕水.*輕功.*重要道具舊劍/); assert.match(await phone.textContent("#story"), /戲班/); assert.match(await phone.textContent("#side"), /臨江城/); assert.match(await phone.textContent("#goal"), /主線：/); if (shots) { await phone.click("#toggle"); await phone.screenshot({ path: join(shots, "web-side.png") }); await phone.click("#toggle"); }
 for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
 if (shots) await phone.screenshot({ path: join(shots, "web-grow.png") });
 const spent = budget();

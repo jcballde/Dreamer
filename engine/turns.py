@@ -2,7 +2,7 @@
 import copy
 import random
 
-from . import GameError, expansion, genre as genres, items, rules, secrets, state as st
+from . import GameError, expansion, genre as genres, items, relations, rules, secrets, state as st
 from .storage import Save
 
 OPTION_COUNT = 3
@@ -56,6 +56,10 @@ def create_hero(save, genre, picks: dict, about: str, rng) -> list[str]:
             raise GameError(f"{c['title']}沒有「{wanted}」這個選項。")
         save.state["profile"][c["id"]] = option["id"]
         changes += st.apply(save.state, genre, option.get("effects", {}), rng, save.sealed)
+    # 各人對主角身分的看法只反映在信任上，不列進變動，讓玩家自己從相處中察覺
+    for k, n in genre.npcs.items():
+        shift = relations.first_impression(n, genre, save.state["profile"]) - n["trust"]
+        relations.change(save.state["relations"], genre.npcs, k, shift, 0)
     return changes
 
 
@@ -215,7 +219,7 @@ def expand(save, genre, text: str | dict):
     expansion.check_growth(draft, grown.stats)
     expansion.check_story(draft, genre)
     for k, n in grown.npcs.items():
-        state["relations"].setdefault(k, n["trust"])
+        state["relations"].setdefault(k, relations.first_impression(n, grown, state.get("profile", {})))
     _rehearse(state, grown, save.sealed, draft)
     rng = _rng(save)
     if state["phase"] == "guess":
@@ -248,7 +252,7 @@ def upgrade(save, picks: dict | None = None, about: str = ""):
             and state["location"] in genre.locations):
         raise GameError("新版劇本缺少這一局用到的內容，不能更新。")
     for k, n in genre.npcs.items():
-        state["relations"].setdefault(k, n["trust"])
+        state["relations"].setdefault(k, relations.first_impression(n, genre, state.get("profile", {})))
     for k, d in genre.stats.items():
         state["stats"].setdefault(k, d["initial"])
     rng = _rng(save)

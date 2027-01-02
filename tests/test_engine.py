@@ -426,12 +426,32 @@ class OpenWorld(Base):
         for word in ("怕水", "沉默寡言", "拳腳"):
             self.assertIn(word, prompt)
 
-    def test_sword_is_clumsy_until_taught(self):
+    def test_origin_is_judged_by_type_of_person(self):
+        """選項不點名任何人物；新人物依類型套用看法，個人的 views 優先。"""
+        g = genres.load("jianghu")
+        for o in [o for c in api.creation(g) for o in c["options"]]:
+            self.assertFalse([n["name"] for n in g.npcs.values() if n["name"] in o["desc"]])
+        api.new({"genre": "jianghu", "save": "h", "picks": {"origin": "orphan"}})
+        save = Save.load("h")
+        trust = save.state["relations"]
+        self.assertEqual({k: trust[k] - n["trust"] for k, n in g.npcs.items()}, {"mo": 0, "gu": 3, "qin": 0, "tu": 8, "ye": 0})
+        self.assertFalse([c for c in api.view(save)["history"][0]["changes"] if "交情" in c])
+        for _ in range(5):
+            turns.act(save, g, g.actions["rest"])
+        fu = self.DRAFT["npcs"]["c2_fu"]
+        for bad in ({"tags": ["外星人"]}, {"tags": "官府"}, {"views": {"orphan": 50}}):
+            with self.assertRaises(GameError):
+                turns.expand(save, g, self.DRAFT | {"npcs": {"c2_fu": fu | bad}})
+        self.assertIn("綠林", api.expand_prompt(save, "", []))
+        turns.expand(save, g, self.DRAFT | {"npcs": {"c2_fu": fu | {"tags": ["官府"]}}})
+        self.assertEqual(save.state["relations"]["c2_fu"], fu["trust"] - 5)
+
+    def test_sword_is_key_item_until_taught(self):
         save, g = self.new("jianghu")
         bonus = lambda *bag: items.bonus(dict.fromkeys(bag, 1), g.items, "arm")
         self.assertIn("old_sword", save.state["items"])
         self.assertEqual([bonus("old_sword"), bonus("old_sword", "sword"), bonus("zhaoshui", "sword"), bonus("art_fist", "art_sword")],
-                         [-1, 1, 2, 1])
+                         [0, 1, 2, 1])
         learn, teach = g.actions["learn_dart"], g.actions["sword_master_it"]
         save.state["location"] = "woods"
         self.assertIn(learn, rules.available(save.state, g))
@@ -583,7 +603,7 @@ class OpenWorld(Base):
 
     def test_old_save_upgrades_to_endless(self):
         g = genres.load("jianghu")
-        texts = g.texts | {"genre": g.texts["genre"].replace("endless = true", "").replace("version = 3", "").replace("[expand]", "[expand]\nmax_chapters = 12")}
+        texts = g.texts | {"genre": g.texts["genre"].replace("endless = true", "").replace("version = 4", "").replace("[expand]", "[expand]\nmax_chapters = 12")}
         old = genres.Genre("jianghu", texts)
         save = Save.create("old", st.create(old, "甲"), secrets.draw(old, "s"), old)
         turns.start(save, old)

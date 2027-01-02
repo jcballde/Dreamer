@@ -496,7 +496,8 @@ function render(g) {
     g.has_secret && block(g.labels.clue, g.clues.map(c => el("li", "", null, el("strong", "", c.name), el("div", "", c.text)))),
     block(g.labels.fact, g.facts.map(f => el("li", "", f))),
     block("人物", g.npcs.map(n => el("li", "", null, el("strong", "", n.name), el("span", "dim", `　${g.labels.trust} ${n.trust}${n.place ? "・" + n.place : ""}`), el("div", "", n.desc)))),
-    block("物品", g.items.filter(i => !i.skill).map(i => el("li", "item", null, el("span", "", `${i.name} ×${i.count}`, el("div", "dim", i.desc)),
+    g.items.some(i => i.key) && block("重要道具", g.items.filter(i => i.key).map(i => el("li", "item", null, el("span", "", i.name, el("div", "dim", i.desc))))),
+    block("物品", g.items.filter(i => !i.skill && !i.key).map(i => el("li", "item", null, el("span", "", `${i.name} ×${i.count}`, el("div", "dim", i.desc)),
       i.usable && g.phase === "play" && btn("使用", () => send("use", { item: i.name }))))),
     !g.has_secret && block("去處", g.places.map(p => el("li", p === g.location ? "" : "dim", p === g.location ? `${p}（你在這裡）` : p)))].filter(Boolean));
 }

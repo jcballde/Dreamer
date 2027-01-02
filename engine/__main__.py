@@ -105,11 +105,10 @@ def cmd_list(_):
 def cmd_new(args):
     g = genres.load(args.genre)
     picks = dict(p.partition("=")[::2] for p in args.pick)
-    missing = [c for c in g.creation if c["id"] not in picks]
-    if missing:
+    if any(c["id"] not in picks for c in g.creation):
         raise GameError("這個題材要先創角，請玩家選擇後用 --pick 步驟=選項 帶入：\n" + "\n".join(
             f"{c['title']}（{c['id']}）\n" + "\n".join(f"  ・{o['id']}：{o['name']}。{o['desc']}" for o in c["options"])
-            for c in missing))
+            for c in api.creation(g) if c["id"] not in picks))
     save, opening = turns.new_game(args.save, g, args.name, args.seed, picks, args.about[:100])
     print(f"《{g.meta['name']}》\n{api.opening(save)}")
     _chapter(opening)

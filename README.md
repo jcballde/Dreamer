@@ -89,7 +89,8 @@ python3 -m engine play 我的存檔
 - 文字：`success` 的 `text` 可寫成多句的清單，每次隨機取一句。閒聊不設 `stat` 就不擲骰；`min_trust` 沒配 `ask` 時，被拒不扣信任。
 - 長期目標（可省略）：`[[goals]]` 由上而下，最後一個符合 `when` 的會顯示在畫面上，`labels` 要加 `goal`。加寫章節不能動到目標用的旗標。`[[epilogues]]` 符合條件的都會接在結局後面。
 - 創角（可省略）：`[[creation]]` 是一個步驟，底下的 `[[creation.options]]` 各有 `id`、`name`、`desc`，可加 `text`（接在開場白後面）與 `effects`。沒選就用第一個。
-- 物品加 `slot` 時，同一個 slot 的加值只算最好的一件；加 `skill = true` 會另外列成一區，標題是 `labels` 的 `skill`。條件 `no_items` 代表沒有該物品。
+- 人物類型：`genre.toml` 的 `npc_tags` 列出類型，NPC 用 `tags` 標明。創角選項用 `attitudes`（類型 → 信任增減）與 `regard`（給玩家看的一句話，只談類型、不點名）。加寫章節的新人物也會依類型套用。特定人物看法不同時，在該 NPC 寫 `views`（創角選項代號 → 增減），會取代類型的判斷。
+- 物品加 `slot` 時，同一個 slot 的加值只算最好的一件；加 `skill = true` 會另外列成一區，標題是 `labels` 的 `skill`；加 `key = true` 列為不能使用的重要道具。條件 `no_items` 代表沒有該物品。
 - 改版：把 `genre.toml` 的 `version` 加 1、`news` 寫改了什麼，沒有謎底的進行中舊局就能在網頁版更新。已有的代號不要刪。
 - 地點：行動的 `at` 是做了之後人在哪裡；要限定「在當地才能做」，用 `when = { here = ["代號"] }`。NPC 可填 `home`，`each_npc` 的行動可用 `{home}` 代入。
 

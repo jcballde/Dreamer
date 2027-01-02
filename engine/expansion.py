@@ -76,6 +76,8 @@ def inspect(draft: dict, limits: dict):
               f"物品 {k} 的 bonus 最多 +{limits['bonus']}")
     for k, n in draft.get("npcs", {}).items():
         _need(0 <= n.get("trust", -1) <= 50, f"NPC {k} 的初始 trust 須介於 0 到 50")
+        _need("views" not in n, f"NPC {k} 不能有 views，請用 tags 標明類型")
+        _need(isinstance(n.get("tags", []), list), f"NPC {k} 的 tags 必須是清單")
 
 
 def check_growth(draft: dict, stats: dict):

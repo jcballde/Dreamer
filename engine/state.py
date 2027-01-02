@@ -23,7 +23,7 @@ def chapter(state: dict, genre) -> int:
 def profile(state: dict, genre) -> list[dict]:
     """玩家開局時選的身分。舊存檔或沒有創角的題材是空的。"""
     chosen = state.get("profile", {})
-    return [{"title": c["title"], "name": o["name"], "text": o.get("text", "")}
+    return [{"title": c["title"], "name": o["name"], "text": o.get("text", ""), "regard": o.get("regard", "")}
             for c in genre.creation for o in c["options"] if chosen.get(c["id"]) == o["id"]]
 
 
