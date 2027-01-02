@@ -109,7 +109,8 @@ aside li { font-size: 14px; line-height: 1.6; margin-bottom: 8px; }
   </section>
   <p id="home-ai" class="dim"></p>
   <label class="check" id="ai-box" hidden><input type="checkbox" id="ai-on">由 Claude 敘事（使用你自己的 Claude 方案額度）</label>
-  <label id="limit-box" hidden>每天最多請 Claude 幾次<select id="limit"><option value="10">10 次</option><option value="20">20 次</option><option value="30">30 次</option><option value="50">50 次</option><option value="100">100 次</option><option value="0">不限</option></select><span class="dim" id="limit-note"></span></label>
+  <div id="limit-box" hidden><label class="check"><input type="checkbox" id="limit-on">限制每日 Claude 用量</label>
+  <label id="limit-row">每天最多幾次<select id="limit"><option value="10">10 次</option><option value="20">20 次</option><option value="30">30 次</option><option value="50">50 次</option><option value="100">100 次</option></select></label><p class="dim" id="limit-note"></p></div>
 </div>
 <div id="game" hidden>
   <header><button id="back">返回</button><h1 id="title"></h1><span class="dim" id="progress"></span><button id="toggle" aria-expanded="false">狀態</button></header>
@@ -400,8 +401,9 @@ function showLimit() {
   const q = backend.quota?.();
   $("limit-box").hidden = !q || !aiOn();
   if (!q) return;
-  $("limit").value = q.limit;
-  $("limit-note").textContent = `今天已用 ${q.used} 次，台灣時間 0 點重新計算。一回合算 1 次，寫一章算 ${CHAPTER_COST} 次；用完仍可繼續玩，只是改成簡短版。`;
+  $("limit-on").checked = !!q.limit; $("limit-row").hidden = !q.limit;
+  if (q.limit) $("limit").value = q.limit;
+  $("limit-note").textContent = !q.limit ? "目前不限次數，只受你的 Claude 方案額度限制。" : `今天已用 ${q.used} 次，台灣時間 0 點重新計算。一回合算 1 次，寫一章算 ${CHAPTER_COST} 次；用完仍可繼續玩，只是改成簡短版。`;
 }
 function showQuota() {
   const n = left();
@@ -612,6 +614,7 @@ async function boot(saved) {
   let on = "1"; try { on = localStorage.getItem("ai") ?? "1"; } catch {}
   $("ai-on").checked = on === "1";
   $("ai-on").onchange = () => { try { localStorage.setItem("ai", $("ai-on").checked ? "1" : "0"); } catch {} showLimit(); };
+  $("limit-on").onchange = async () => { await backend.setLimit($("limit-on").checked ? +$("limit").value || 30 : 0); showLimit(); };
   $("limit").onchange = async () => { await backend.setLimit(+$("limit").value); showLimit(); };
   backend.watch(follow);
   addEventListener("hashchange", route);

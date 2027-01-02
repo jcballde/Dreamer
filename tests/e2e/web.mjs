@@ -134,6 +134,15 @@ store.get("data/users/u1/settings").used = 10;
 await pc.evaluate(() => window.__changed()); await phone.evaluate(() => window.__changed());
 await phone.click("#saves button"); await phone.waitForSelector("#options button");
 assert.match(await phone.textContent("#quota"), /用完/);
+// 關掉限制就不再計較次數，再打開會恢復原本的數字
+await phone.click("#back"); await phone.click("#limit-on"); await phone.waitForSelector("#limit-row", { state: "hidden" });
+assert.equal(store.get("data/users/u1/settings").limit, 0);
+if (shots) await phone.screenshot({ path: join(shots, "web-nolimit.png"), fullPage: true });
+await phone.click("#saves button"); await phone.waitForSelector("#options button"); assert.equal(await phone.textContent("#quota"), "");
+await phone.click("#back"); await phone.click("#limit-on"); await phone.waitForSelector("#limit-row");
+assert.equal(store.get("data/users/u1/settings").limit, 10);
+if (shots) await phone.screenshot({ path: join(shots, "web-limit.png"), fullPage: true });
+await phone.click("#saves button"); await phone.waitForSelector("#options button");
 const asked = prompts.length; await phone.fill("#text", "唱歌"); { const t = await progress(phone); await phone.click("#free button"); await moved(phone, t); }
 assert.equal(prompts.length, asked);
 if (shots) await phone.screenshot({ path: join(shots, "web-quota.png") });
