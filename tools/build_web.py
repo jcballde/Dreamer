@@ -27,7 +27,8 @@ def stdlib(archive: Path) -> str:
 
 
 def build() -> str:
-    files = [*ROOT.glob("engine/*.py"), *ROOT.glob("genres/*/*.toml"), *ROOT.glob("genres/*/*.md")]
+    files = [*ROOT.glob("engine/*.py"), *ROOT.glob("genres/*/*.toml"), *ROOT.glob("genres/*/*.md"),
+             *ROOT.glob("worlds/*/*.toml")]
     skip = {"web.py", "__main__.py", "audit.py"}  # 瀏覽器用不到
     bundle = {str(f.relative_to(ROOT)): f.read_text(encoding="utf-8")
               for f in sorted(files) if f.name not in skip}

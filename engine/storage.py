@@ -12,7 +12,7 @@ import os
 import re
 from pathlib import Path
 
-from . import GameError, genre as genres, secrets, summary
+from . import GameError, genre as genres, secrets
 
 ROOT = Path(__file__).resolve().parent.parent
 _NAME = re.compile(r"[\w-]{1,40}")
@@ -46,6 +46,14 @@ def _replace(path: Path, text: str):
 def names() -> list[str]:
     root = saves_dir()
     return sorted(p.parent.name for p in root.glob("*/state.json")) if root.is_dir() else []
+
+
+def _rebuild(name: str, texts: dict, added: list):
+    """依存檔裡的劇本，還原成題材包或主持人模式的世界。"""
+    if "world" in texts:
+        from . import gm
+        return gm.World(name, texts)
+    return genres.Genre(name, texts, added)
 
 
 class Save:
@@ -108,7 +116,7 @@ class Save:
             (folder / "log.jsonl").write_bytes(raw[:size])
         log = [json.loads(line) for line in raw[:size].decode().splitlines()]
         return cls(name, body["state"], sealed, body["sealed_sha"], log,
-                   genres.Genre(body["state"]["genre"], json.loads(script), body["added"]))
+                   _rebuild(body["state"]["genre"], json.loads(script), body["added"]))
 
     def write(self):
         genre = self.genre
@@ -117,7 +125,7 @@ class Save:
             for entry in self.log[self._written:]:
                 f.write((json.dumps(entry, ensure_ascii=False) + "\n").encode())
         self._written = len(self.log)
-        _replace(self.dir / "summary.md", summary.render(genre, self.state, self.log))
+        _replace(self.dir / "summary.md", genre.summary(self.state, self.log))
         raw = path.read_bytes()
         body = {"state": self.state, "sealed_sha": self._sealed_sha, "added": genre.added,
                 "script_sha": _sha((self.dir / "script.json").read_bytes()),

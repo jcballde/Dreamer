@@ -7,6 +7,7 @@
 2. `python3 -m engine new <存檔名> <題材> --name <主角名>`；續玩用 `load <存檔名>`。題材要創角時，指令會列出選項，請玩家選好再用 `--pick` 帶入，不替玩家選。不要使用 `--seed`。
    玩家想用自己的一段話開新故事時，改讀 `docs/create.md` 照做。
 3. 選定後才讀 `genres/<題材>/rules.md` 與 `style.md`。不讀其他題材，**遊玩時不讀 `secrets.toml`**。
+4. `worlds/` 是網頁版的主持人模式，這裡不能玩；說明見 `README.md`。它的 `secrets.toml` 會劇透，不可向玩家透露內容。
 
 ## 每回合
 1. 玩家選編號：`act <存檔名> <1-3>`。
@@ -26,4 +27,4 @@
 - 引擎顯示「章結束」時，提交並推送 `saves/<存檔名>/`。
 - 引擎顯示「可以用 expand 加寫」時，讀 `docs/expand.md`，依玩家走向加寫下一章。沒有這行提示就是完整劇本，不可加寫。
 - 改程式或題材包後執行 `python3 -m engine check <題材>` 與 `python3 -m unittest`。`engine/` 不可出現題材專有內容。新增題材見 `README.md`。
-- 改動 `engine/` 或 `genres/` 後，網頁版要重新打包更新，見 `README.md`「手機與電腦共用的網頁版」。
+- 改動 `engine/`、`genres/` 或 `worlds/` 後，網頁版要重新打包更新，見 `README.md`「手機與電腦共用的網頁版」。

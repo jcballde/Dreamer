@@ -6,9 +6,10 @@
 """
 import hashlib
 import json
+import os
 import shutil
 
-from . import GameError, api, genre as genres
+from . import GameError, api, genre as genres, gm
 from .storage import Save, saves_dir
 
 GROWING = ("log.jsonl", "added.jsonl")
@@ -58,15 +59,38 @@ def _doc(genre: str, kind: str) -> str:
     return (genres.ROOT / genre / f"{kind}.md").read_text(encoding="utf-8")
 
 
+def _table(command: str, body: dict) -> dict:
+    """主持人模式的動作。"""
+    if command == "new":
+        name = body.get("save") or f"web-{os.urandom(4).hex()}"
+        save = gm.new(name, gm.load(body["genre"]), api.text_of(body, "name", 20) or "無名",
+                      api.picks_of(body), api.text_of(body, "about", 200))
+    else:
+        save = Save.load(body["save"])
+        if not isinstance(save.genre, gm.World):
+            raise GameError("這一局不是主持人模式。")
+        if command == "say":
+            gm.say(save, body["seq"], body.get("kind", "say"), api.text_of(body, "text", 500), body.get("choice"))
+        elif command == "grow":
+            gm.grow(save, body["seq"], body["stat"])
+        else:
+            gm.reply(save, body["seq"], body["text"], bool(body.get("lenient")))
+    return {"view": gm.view(save)} | _collect(save.name)
+
+
 def _run(command: str, body: dict):
     if command == "home":
-        return {"genres": api.home()["genres"]}
+        return {"genres": gm.home() + api.home()["genres"]}
     if command != "new":
         _restore(body["save"], body["files"], body.get("parts") or {}, body.get("chunks") or {})
+    if command in ("say", "reply", "grow") or (command == "new" and body["genre"] in gm.names()):
+        return _table(command, body)
     if command in ("new", "act", "use", "guess", "expand", "upgrade"):
         view = getattr(api, command)(body)
         return {"view": view} | _collect(view["save"])
     save = Save.load(body["save"])
+    if isinstance(save.genre, gm.World):
+        return {"view": gm.view(save)} if command == "view" else {"prompt": gm.prompt(save, body.get("failed"))}
     if command == "view":
         return {"view": api.view(save)}
     if command == "route":

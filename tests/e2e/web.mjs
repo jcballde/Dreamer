@@ -13,6 +13,7 @@ let drafts = 0;
 const DRAFT = { chapter: { title: "故人來訪", intro: "茶棚外停了一匹瘦馬。" }, locations: { c2_dock: "舊碼頭" },
   actions: [{ id: "c2_row", name: "到舊碼頭會故人", kind: "quest", at: "c2_dock", stat: "wit", difficulty: "易", weight: 5, once: true,
     success: { text: "你們對坐無言。", stat: { fame: 1 } }, fail: { text: "他沒有來。", stat: { qi: -1 } } }] };
+const gm = []; // 主持人依序給的回覆
 let failWrites = false, askMode = "ok";
 
 const mock = () => {
@@ -45,6 +46,7 @@ async function device(options, init) {
   await context.exposeFunction("__ask", async (prompt, json) => {
     prompts.push(prompt);
     if (askMode !== "ok") return { code: askMode };
+    if (prompt.includes("主持人（GM）")) return { text: gm.shift() };
     if (json && prompt.includes("編劇")) return ++drafts === 1 ? { chapter: { title: "壞草稿", intro: "x" }, actions: [{ id: "c2_x" }] } : DRAFT;
     return json ? { action: "improv_talk" } : { text: `【Claude 敘事 ${prompts.length}】風雪拍打著窗櫺。` };
   });
@@ -68,7 +70,7 @@ const pick = async (p, n) => { const t = await progress(p); await p.click(`#opti
 const pc = await device({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 });
 const phone = await device({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, colorScheme: "dark", isMobile: true, hasTouch: true });
 if (shots) await pc.screenshot({ path: join(shots, "web-home.png") });
-await pc.selectOption("#genre", "wuxia"); await pc.fill("#name", "阿寒"); await pc.click("#start");
+await pc.selectOption("#genre", "wuxia"); assert.equal(await pc.textContent("#hero"), ""); await pc.fill("#name", "阿寒"); await pc.click("#start");
 await pc.waitForSelector("#options button");
 await pick(pc, 0); await idle(pc);
 assert.match(await pc.textContent("#story"), /Claude 敘事/);
@@ -115,7 +117,7 @@ assert.deepEqual([...store.keys()], ["data/users/u1/settings"]);
 // 開放世界：沒有指認；章末請 Claude 續寫，第一份不合格會自動修正一次；可隨時收山
 const budget = () => store.get("data/users/u1/settings").used;
 const at = await phone.evaluate(() => (location.hash = "", document.getElementById("genre").options[0].value));
-assert.equal(at, "jianghu");
+assert.equal(at, "qingxi");
 await phone.waitForSelector("#start:visible"); await phone.selectOption("#genre", "jianghu");
 await phone.selectOption('#hero [data-step="origin"]', "performer"); await phone.selectOption('#hero [data-step="art"]', "qing"); await phone.fill("#hero .about", "怕水");
 assert.match(await phone.textContent("#hero"), /夜行送信/);
@@ -167,10 +169,46 @@ await phone.click("#accuse button"); await phone.click("#ask-yes");
 await phone.waitForFunction(() => document.getElementById("progress").textContent === "已結束");
 assert.doesNotMatch(await phone.textContent("#story"), /真相/);
 assert(!prompts.some(p => p.includes("下手的是")), "提示詞洩漏真相");
+// 主持人模式：自己寫身世、開場、自由行動先擲骰、退回修正一次、場外、換章提升能力、斷線續接、收尾
+{
+  const told = (story, data = {}) => `${story}\n===\n${JSON.stringify(data)}`;
+  const scene = { place: "茶棚", time: "第一天傍晚", situation: "老莫在收攤" };
+  const ready = () => phone.waitForFunction(() => !document.getElementById("live") && document.getElementById("ai").textContent === "" && !document.getElementById("free").hidden);
+  const has = t => phone.waitForFunction(x => document.getElementById("story").textContent.includes(x), t);
+  await phone.click("#accuse button >> text=回到首頁"); await phone.selectOption("#genre", "qingxi");
+  await phone.selectOption('#hero [data-step="origin"]', "="); await phone.fill("#hero .own:visible", "被逐出師門的廚師");
+  if (shots) await phone.screenshot({ path: join(shots, "gm-hero.png"), fullPage: true });
+  gm.push(told("傍晚，你走進清溪鎮。老莫抬眼看你：「外地人？」", { scene, people: [{ name: "老莫", trust: 2 }], threads: [{ name: "黑風寨討糧", note: "三天後來收", done: false }],
+    options: [{ text: "坐下來，問他鎮上出了什麼事" }, { text: "假裝是來收帳的，嚇他一嚇", stat: "speech", difficulty: "中" }, { text: "幫他把攤子收好" }] }));
+  await phone.click("#start"); await has("外地人"); await ready();
+  assert.match(await progress(phone), /茶棚/); assert.match(await phone.textContent("#options"), /口才 3；中/);
+  if (shots) await phone.screenshot({ path: join(shots, "gm-open.png") });
+  const count = prompts.length;
+  gm.push('{"check": {"stat": "wit", "difficulty": "易", "help": "被逐出師門的廚師", "hinder": null}}', told("你聞出茶裡多了一味藥。", { stats: { silver: -99 } }), told("你聞出茶裡多了一味藥，老莫的手停了一下。", { scene, memory: ["茶裡有藥"] }));
+  await phone.fill("#text", "我端起茶先聞一聞，看是不是動過手腳"); await phone.click("#free button"); await has("手停了一下"); await ready();
+  assert.equal(prompts.length, count + 3); assert.match(prompts.at(-1), /付不出/); assert.match(await phone.textContent("#story"), /被逐出師門的廚師 \+2/);
+  if (shots) await phone.screenshot({ path: join(shots, "gm-turn.png") });
+  const turn = await progress(phone);
+  gm.push(told("是我疏忽，茶棚裡沒有後門。", { scene })); await phone.fill("#text", "剛剛不是說沒有後門嗎"); await phone.click("#accuse button >> text=場外"); await has("是我疏忽"); await ready();
+  assert.equal(await progress(phone), turn);
+  // 呼叫失敗：話不會不見，可改口或請他繼續；換一台裝置也能接
+  askMode = "rate_limited"; await phone.fill("#text", "我跟他談條件"); await phone.click("#free button");
+  await phone.waitForFunction(() => document.getElementById("error").textContent.includes("用量"));
+  assert.equal(await phone.inputValue("#text"), "我跟他談條件"); askMode = "ok"; leases.clear();
+  const other = await device({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 }); await other.waitForSelector("#saves button"); await other.click("#saves button >> text=清溪鎮");
+  gm.push(told("老莫點了頭。事情就這麼定了。", { scene, threads: [{ name: "黑風寨討糧", note: "談成", done: true }], chapter_end: { summary: "談成了。", next_title: "過河" } }));
+  await other.click("#ai button >> text=請主持人繼續"); await other.waitForFunction(() => document.getElementById("story").textContent.includes("過河"));
+  await other.waitForSelector("#side .grow:not([disabled])"); assert.equal(await other.inputValue("#text"), "");
+  if (shots) await other.screenshot({ path: join(shots, "gm-pc.png") });
+  leases.clear(); await other.click("#side .grow >> nth=0"); await other.click("#ask-yes"); await other.waitForFunction(() => !document.querySelector("#side .grow"));
+  leases.clear(); gm.push(told("你渡河而去。")); await other.click("#accuse button >> text=收尾"); await other.click("#ask-yes");
+  await other.waitForFunction(() => document.getElementById("progress").textContent === "已結束"); assert.equal(gm.length, 0);
+}
 // 沒有 Claude 敘事的環境（手機 App）仍可玩
 const app = await device({ viewport: { width: 390, height: 800 } }, () => { window.__noAsk = true; });
 assert.match(await app.textContent("#home-ai"), /手機瀏覽器/);
-await app.click("#start"); await app.waitForSelector("#options button"); await pick(app, 0);
+await app.click("#start"); await app.waitForFunction(() => document.getElementById("ai").textContent.includes("手機瀏覽器")); await app.click("#back");
+await app.selectOption("#genre", "jianghu"); await app.click("#start"); await app.waitForSelector("#options button"); await pick(app, 0);
 assert.equal(await app.evaluate(() => document.documentElement.scrollWidth), 390);
 assert.deepEqual(errors, []);
 console.log("端對端測試通過");

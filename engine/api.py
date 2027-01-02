@@ -96,7 +96,7 @@ def home(_=None) -> dict:
          "story": g.style_name, "creation": creation(g)} for g in sorted(packs, key=lambda g: (g.has_secret, g.id))]}
 
 
-def _text(body, key, limit=500) -> str:
+def text_of(body, key, limit=500) -> str:
     value = body.get(key, "")
     if not isinstance(value, str) or len(value) > limit:
         raise GameError("輸入格式錯誤，或文字太長。")
@@ -105,13 +105,13 @@ def _text(body, key, limit=500) -> str:
 
 def _current(body):
     """載入存檔，並確認畫面不是舊的，避免重複送出或多個分頁互相覆蓋。"""
-    save = Save.load(_text(body, "save"))
+    save = Save.load(text_of(body, "save"))
     if body.get("seq") != save.state["seq"]:
         raise GameError("畫面已過期，已為你更新到最新進度。")
     return save
 
 
-def _picks(body) -> dict:
+def picks_of(body) -> dict:
     picks = body.get("picks") or {}
     if not isinstance(picks, dict) or not all(isinstance(v, str) for v in picks.values()):
         raise GameError("創角的選擇格式錯誤。")
@@ -119,18 +119,18 @@ def _picks(body) -> dict:
 
 
 def new(body):
-    pack = genres.load(_text(body, "genre"))
-    name = _text(body, "save") or f"{pack.id}-{os.urandom(4).hex()}"
-    save, _ = turns.new_game(name, pack, _text(body, "name", 20) or "無名",
-                             picks=_picks(body), about=_text(body, "about", 100))
+    pack = genres.load(text_of(body, "genre"))
+    name = text_of(body, "save") or f"{pack.id}-{os.urandom(4).hex()}"
+    save, _ = turns.new_game(name, pack, text_of(body, "name", 20) or "無名",
+                             picks=picks_of(body), about=text_of(body, "about", 100))
     return view(save)
 
 
 def act(body):
     save = _current(body)
-    text = _text(body, "text")
-    action = turns.choose(save, save.genre, _text(body, "choice") or None, text,
-                          _text(body, "action") or None)
+    text = text_of(body, "text")
+    action = turns.choose(save, save.genre, text_of(body, "choice") or None, text,
+                          text_of(body, "action") or None)
     turns.act(save, save.genre, action, text)
     save.write()
     return view(save)
@@ -138,14 +138,14 @@ def act(body):
 
 def use(body):
     save = _current(body)
-    turns.use(save, save.genre, _text(body, "item"))
+    turns.use(save, save.genre, text_of(body, "item"))
     save.write()
     return view(save)
 
 
 def guess(body):
     save = _current(body)
-    turns.guess(save, save.genre, _text(body, "target"))
+    turns.guess(save, save.genre, text_of(body, "target"))
     save.write()
     return view(save)
 
@@ -159,7 +159,7 @@ def expand(body):
 
 def upgrade(body):
     save = _current(body)
-    turns.upgrade(save, _picks(body), _text(body, "about", 100))
+    turns.upgrade(save, picks_of(body), text_of(body, "about", 100))
     save.write()
     return view(save)
 

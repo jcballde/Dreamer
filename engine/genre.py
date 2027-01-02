@@ -3,7 +3,7 @@ import tomllib
 from copy import deepcopy
 from pathlib import Path
 
-from . import GameError, dice, expansion
+from . import GameError, dice, expansion, summary
 
 ROOT = Path(__file__).resolve().parent.parent / "genres"
 FILES = ("genre", "stats", "checks", "content", "secrets")
@@ -103,6 +103,9 @@ class Genre:
         base = self.chapters[number - 1] if number <= len(self.chapters) else \
             self.interludes[(number - len(self.chapters) - 1) % len(self.interludes)]
         return base | self.rewrites.get(number, {})
+
+    def summary(self, state: dict, log: list) -> str:
+        return summary.render(self, state, log)
 
     @property
     def total_turns(self) -> int | None:

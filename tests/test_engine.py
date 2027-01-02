@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from engine import GameError, api, audit, browser, dice, genre as genres, items, relations, rules, secrets, state as st, turns, web
+from engine import GameError, api, audit, browser, dice, genre as genres, gm, items, relations, rules, secrets, state as st, turns, web
 from engine.__main__ import main
 from engine.storage import Save
 
@@ -87,6 +87,130 @@ class FullGame(Base):
                 self.assertEqual(save.state["phase"], "play" if g.endless else "guess")
                 self.assertEqual(json.dumps(save.sealed), before)
             self.assertEqual(seen, {"success", "fail", "refuse"})
+
+
+class Master(Base):
+    """主持人模式：骰子、數值、帳本都由程式把關。"""
+    STORY = "你推開門。"
+
+    def setUp(self):
+        super().setUp()
+        self.world = gm.load("qingxi")
+        self.save = gm.new("t", self.world, "阿青", {"origin": "=逐出師門的廚師", "strong": "speech"}, "怕水", seed="s")
+
+    def tell(self, lenient=False, story=STORY, **data):
+        gm.reply(self.save, self.save.state["seq"], f"{story}\n===\n{json.dumps(data, ensure_ascii=False)}", lenient)
+
+    def say(self, text="我走進去", **more):
+        gm.say(self.save, self.save.state["seq"], text=text, **more)
+
+    def test_every_world_loads_and_hides_its_plot(self):
+        for name in gm.names():
+            w = gm.load(name)
+            save = gm.new(name, w, "甲", {}, seed="s")
+            hidden = [*w.plots, *w.secret_people.values()]
+            self.assertTrue(save.sealed["plot"] in gm.prompt(save))
+            shown = json.dumps([gm.view(save), gm.home()], ensure_ascii=False) + (self.root / name / "summary.md").read_text()
+            self.assertFalse([h for h in hidden if h.strip()[:30] in shown])
+
+    def test_hero_is_free_form_and_counts_as_trait(self):
+        s = self.save.state
+        self.assertEqual(s["stats"]["speech"], 4 + 2 - 1)
+        self.assertIn("逐出師門的廚師", gm.assets(s))
+        self.assertNotIn("闖出名號", gm.assets(s))
+        for bad in ({"origin": "="}, {"strong": "=全部"}, {"x": "y"}):
+            with self.assertRaises(GameError):
+                gm.new("bad", self.world, "甲", bad)
+        self.assertFalse((self.root / "bad").exists())
+
+    def test_roll_is_made_by_engine_and_survives_reload(self):
+        self.tell(scene={"place": "茶棚"}, options=[{"text": "問路"}, {"text": "硬闖", "stat": "arm", "difficulty": "難", "help": "神劍"}])
+        self.assertEqual([o["tag"] for o in gm.view(self.save)["options"]], ["", "武藝 4；難"])
+        self.say("我騙他我是官差")
+        gm.reply(self.save, self.save.state["seq"], '{"check": {"stat": "speech", "difficulty": "中", "help": "逐出師門的廚師", "hinder": "沒有的傷"}}')
+        roll = Save.load("t").state["pending"]["roll"]
+        self.assertEqual((roll["help"], roll["hinder"]), ("逐出師門的廚師", None))
+        self.assertIn(roll["label"], gm.prompt(self.save))
+        seq = self.save.state["seq"]
+        for again in (lambda: self.say("算了"), lambda: gm.reply(self.save, seq, '{"check": {"stat": "arm", "difficulty": "易"}}')):
+            with self.assertRaises(GameError):
+                again()
+            self.save = Save.load("t")
+        self.tell()
+        self.assertIsNone(self.save.state["pending"])
+        self.assertEqual(gm.view(self.save)["history"][-1]["label"], roll["label"])
+
+    def test_bad_replies_change_nothing(self):
+        before = json.dumps(self.save.state["stats"])
+        for data in ({"stats": {"arm": 3}}, {"stats": {"silver": -6}}, {"items": [{"name": "金創藥", "count": -5}]},
+                     {"skill": {"name": "絕世神功"}}, {"chapter_end": {"summary": "x"}}):
+            with self.assertRaises(GameError):
+                self.tell(**data)
+            self.save = Save.load("t")
+            self.assertEqual(json.dumps(self.save.state["stats"]), before)
+        for text in ("只有故事", "===", "故事\n===\n[1]", '{"check": {"stat": "hp", "difficulty": "中"}}'):
+            with self.assertRaises(GameError):
+                gm.reply(self.save, self.save.state["seq"], text)
+            self.save = Save.load("t")
+        # 第二次仍不合規則：略過不合理的部分，故事繼續
+        self.tell(lenient=True, stats={"arm": 3, "silver": -6, "hp": -99}, skill={"name": "神功"}, people="亂寫", threads=[1])
+        self.assertEqual((self.save.state["stats"]["arm"], self.save.state["stats"]["silver"], self.save.state["stats"]["hp"]), (4, 5, 6))
+        self.assertEqual(self.save.state["skills"], {})
+
+    def test_chapter_ends_by_event_then_hero_grows(self):
+        self.tell(threads=[{"name": "討糧", "note": "三天後", "done": False}])
+        for _ in range(12):  # 回合再多，事情沒了結就不換章
+            self.say(); self.tell()
+        self.assertEqual(len(self.save.state["chapters"]), 1)
+        self.say()
+        self.tell(threads=[{"name": "討糧", "note": "談成了", "done": True}], chapter_end={"summary": "保住了糧。", "next_title": "過河"})
+        self.assertEqual([c["title"] for c in self.save.state["chapters"]], ["三日之期", "過河"])
+        self.assertIn("保住了糧", (self.root / "t/summary.md").read_text())
+        gm.grow(self.save, self.save.state["seq"], "wit")
+        self.assertEqual(self.save.state["stats"]["wit"], 5)
+        with self.assertRaises(GameError):
+            gm.grow(self.save, self.save.state["seq"], "wit")
+
+    def test_people_memory_and_private_motives(self):
+        self.tell(people=[{"name": "阿福", "desc": "挑夫", "want": "偷走舊劍", "trust": 99}], memory=["答應幫阿福"],
+                  conditions=[{"name": "扭傷", "desc": "跑不快"}], stats={"hp": -4})
+        v = json.dumps(gm.view(self.save), ensure_ascii=False)
+        self.assertIn("阿福", v); self.assertIn("扭傷", v); self.assertNotIn("偷走舊劍", v)
+        self.assertEqual(self.save.state["people"]["阿福"]["trust"], 40)
+        self.say("我去找阿福")
+        for word in ("偷走舊劍", "答應幫阿福", "跑不快", "怕水", "逐出師門的廚師"):
+            self.assertIn(word, gm.prompt(self.save))
+        for _ in range(2):
+            self.tell(stats={"hp": -4}); self.say()
+        self.assertIn("重傷倒下", self.save.state["conditions"])
+
+    def test_out_of_character_and_ending(self):
+        self.tell()
+        turn = self.save.state["turn"]
+        self.say("我明明沒帶火把", kind="ooc")
+        self.assertNotIn('"check": {"stat"', gm.prompt(self.save))
+        self.tell()
+        self.assertEqual(self.save.state["turn"], turn)
+        gm.say(self.save, self.save.state["seq"], kind="finish")
+        self.tell(story="他走了。")
+        self.assertEqual(Save.load("t").state["ending"], "他走了。")
+        with self.assertRaises(GameError):
+            self.say()
+
+    def test_long_game_through_browser_stays_small(self):
+        call = lambda c, o, **b: json.loads(browser.call(c, json.dumps({"save": "w", "files": o.get("files"), "parts": o.get("parts"), "chunks": o.get("chunks"), **b})))
+        out = json.loads(browser.call("new", json.dumps({"genre": "qingxi", "save": "w", "name": "甲"})))
+        story = "風" * 350
+        for n in range(60):
+            if n:
+                out = call("say", out, seq=out["view"]["seq"], text="我" * 60)
+            text = f"{story}\n===\n" + json.dumps({"memory": ["記" * 90] * 3, "people": [{"name": f"路人{n}", "desc": "述" * 50, "want": "想" * 50}]}, ensure_ascii=False)
+            out = call("reply", out, seq=out["view"]["seq"], text=text)
+            self.assertIn("view", out, out)
+        self.assertEqual(out["view"]["turn"], 60)
+        out = call("say", out, seq=out["view"]["seq"], text="走")
+        self.assertLess(len(call("prompt", out)["prompt"]), 25000)
+        self.assertLess(len(json.dumps(out["files"], ensure_ascii=False).encode()), 200_000)
 
 
 class Integrity(Base):
@@ -644,6 +768,10 @@ class Packs(unittest.TestCase):
                 words += [x["name"] for x in group.values()]
             for w in words:
                 self.assertNotIn(w, source)
+        for name in gm.names():
+            w = gm.load(name)
+            for word in [name, w.meta["name"], *w.people, *w.items, *(s["name"] for s in w.stats.values())]:
+                self.assertNotIn(word, source)
 
     def test_pack_is_solvable_and_no_single_clue_solves_it(self):
         for name in genres.names():

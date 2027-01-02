@@ -1,0 +1,232 @@
+# 主持人模式的世界。secrets.toml 是幕後安排，遊玩時不要看。
+[meta]
+name = "清溪鎮"
+chapter = "三日之期"
+opening = "靠渡口吃飯的小鎮，三天後有人要上門討糧。這一局由 Claude 當主持人，你想說什麼、做什麼，直接輸入就好。"
+setting = """
+武俠世界，沒有法術與神仙，武功高的人也會流血。官府管得到城裡，管不太到鄉下。
+
+清溪鎮：三十來戶，一條街，東頭是渡口，西頭上山。鎮上有一座茶棚、一間客棧、一家鐵舖、一座糧倉、一座土地廟。
+往北半日是落霞山的劍派；往西是黑松林，林子深處有黑風寨；過河往南一日是臨江城；再往南的山裡有忘憂谷。
+
+眼前的局勢：黑風寨放話，三天後來收三十石糧。今年收成差，鎮上湊得出十五石。
+鎮民分成幾派：有人想打，有人想湊，有人想搬，有人主張報官，還有人私下盤算著交個人出去抵帳。
+沒有人指定主角要解決這件事。他可以幫任何一邊，可以趁亂得利，也可以一走了之；每種選擇都有後果。
+這是一個小地方的幾天，規模要小：人會累、會怕、會為幾斗米翻臉。不要升級成拯救天下。
+"""
+start = "時間是第一天傍晚，第三天日落時黑風寨的人會到。主角剛進鎮，眼前就有一件小事正在發生，讓他可以開口或動手，從中聽見討糧的事。"
+style = """
+- 古典白話，句子短，多用動詞。對白要多，每個人口氣不同。
+- 寫得到的氣味、聲音、手上的東西，不空泛抒情，不堆砌成語，不用現代詞。
+- 招式寫意，打鬥短而狠，寫出位置和代價。
+- 正派不必都好，綠林不必都壞。不說教，不替玩家下結論。
+"""
+
+[labels]
+trust = "交情"
+fact = "記得的事"
+clue = "線索"
+skill = "本事"
+thread = "未了之事"
+guess = "收尾"
+goal = "主線"
+
+# test：可拿來檢定的能力，只在章末由玩家提升。swing：主持人單次最多能改多少
+[stats.hp]
+name = "氣血"
+initial = 10
+min = 0
+max = 10
+swing = 4
+on_min = { name = "重傷倒下", desc = "撐不住了。下一幕必定昏迷或受制於人，並付出重大代價；養好之前難以動武" }
+
+[stats.silver]
+name = "銀兩"
+initial = 5
+min = 0
+max = 999
+swing = 20
+purse = true
+
+[stats.fame]
+name = "名聲"
+initial = 0
+min = -20
+max = 20
+swing = 3
+
+[stats.arm]
+name = "武藝"
+initial = 4
+min = 0
+max = 12
+test = true
+
+[stats.agility]
+name = "身法"
+initial = 4
+min = 0
+max = 12
+test = true
+
+[stats.wit]
+name = "見識"
+initial = 4
+min = 0
+max = 12
+test = true
+
+[stats.speech]
+name = "口才"
+initial = 4
+min = 0
+max = 12
+test = true
+
+[checks]
+dice = "2d10"
+mode = "over"
+difficulty = { "易" = 11, "中" = 15, "難" = 19, "極難" = 23 }
+
+[[checks.tiers]]
+id = "great"
+good = true
+label = "大成功"
+min_margin = 7
+meaning = "不但做到，還多得到一點好處或情報。"
+
+[[checks.tiers]]
+id = "success"
+good = true
+label = "成功"
+min_margin = 0
+meaning = "他做到了。"
+
+[[checks.tiers]]
+id = "cost"
+good = true
+label = "勉強成功"
+min_margin = -3
+meaning = "做到了，但要付出看得見的代價：受傷、破財、露了行跡、欠下人情，或只成了一半。"
+
+[[checks.tiers]]
+id = "fail"
+good = false
+label = "失敗"
+meaning = "沒有做到，而且局面變得更糟或更複雜。"
+
+# trait：這一項可在檢定時加成；free：玩家可以自己寫
+[[creation]]
+id = "origin"
+title = "出身"
+trait = true
+free = true
+options = [
+  { id = "escort", name = "鏢局子弟", desc = "走過鏢，懂路上的規矩與黑話" },
+  { id = "scholar", name = "落第書生", desc = "讀過書，寫得了狀子，看得懂帳" },
+  { id = "hunter", name = "山野獵戶", desc = "識獸徑、會設陷阱，不慣應酬" },
+  { id = "herbalist", name = "藥舖學徒", desc = "認得藥，也認得毒" },
+  { id = "performer", name = "跑江湖賣藝的", desc = "會演、會哄人，翻得了筋斗" },
+  { id = "orphan", name = "山寨養大的孤兒", desc = "懂綠林的門道，這段過去不好明說" },
+]
+
+[[creation]]
+id = "art"
+title = "看家本事"
+trait = true
+free = true
+options = [
+  { id = "sword", name = "一手輕劍", desc = "快，講究距離" },
+  { id = "blade", name = "一把快刀", desc = "招式不多，勝在乾脆" },
+  { id = "fist", name = "拳腳功夫", desc = "不必帶兵器也能打" },
+  { id = "dart", name = "飛石打穴", desc = "十丈之內很少落空" },
+  { id = "qing", name = "輕功", desc = "打架不行，跑起來沒人追得上" },
+  { id = "tongue", name = "三寸不爛之舌", desc = "不會武，靠一張嘴走到今天" },
+]
+
+[[creation]]
+id = "temper"
+title = "性情"
+trait = true
+free = true
+options = [
+  { id = "frank", name = "爽快直率", desc = "容易得人信任，也容易得罪人（性情有時幫你，有時害你）" },
+  { id = "quiet", name = "沉默寡言", desc = "看得多說得少，讓人摸不透" },
+  { id = "shrewd", name = "精明謹慎", desc = "不吃虧，也不容易被當自己人" },
+  { id = "soft", name = "面冷心熱", desc = "見不得人受苦" },
+  { id = "playful", name = "玩世不恭", desc = "不怕場面，但常被當成說笑" },
+]
+
+[[creation]]
+id = "wish"
+title = "你想要的是"
+free = true
+options = [
+  { id = "fame", name = "闖出名號", desc = "讓看不起你的人記住你" },
+  { id = "find", name = "找一個失散的人", desc = "聽說有人在清溪鎮見過他" },
+  { id = "money", name = "還一筆債", desc = "期限快到了" },
+  { id = "revenge", name = "報一個仇", desc = "仇家的線索指向這一帶" },
+  { id = "flee", name = "躲開過去", desc = "只想找個沒人認識你的地方" },
+]
+
+[[creation]]
+id = "strong"
+title = "最擅長"
+options = [
+  { id = "arm", name = "動手", desc = "武藝＋2", stat = { arm = 2 } },
+  { id = "agility", name = "身手靈活", desc = "身法＋2", stat = { agility = 2 } },
+  { id = "wit", name = "看事情", desc = "見識＋2", stat = { wit = 2 } },
+  { id = "speech", name = "說話", desc = "口才＋2", stat = { speech = 2 } },
+]
+
+[[creation]]
+id = "weak"
+title = "最不擅長"
+options = [
+  { id = "speech", name = "說話", desc = "口才−1", stat = { speech = -1 } },
+  { id = "wit", name = "看事情", desc = "見識−1", stat = { wit = -1 } },
+  { id = "agility", name = "身手靈活", desc = "身法−1", stat = { agility = -1 } },
+  { id = "arm", name = "動手", desc = "武藝−1", stat = { arm = -1 } },
+]
+
+[items."舊劍"]
+desc = "小時候在河灘撿的，又沉又偏，怎麼使都不順手。劍柄纏著布條"
+key = true
+
+[items."金創藥"]
+desc = "止血收口，能緩一次傷勢"
+
+[people."老莫"]
+desc = "茶棚的說書人，什麼都知道一點，真真假假"
+trust = 40
+place = "茶棚"
+
+[people."方敬之"]
+desc = "鎮長，五十來歲，說話總是先嘆氣"
+trust = 30
+place = "糧倉"
+
+[people."趙大牛"]
+desc = "鐵匠，嗓門大，手臂比別人的腿粗"
+trust = 30
+place = "鐵舖"
+
+[people."柳三娘"]
+desc = "客棧老闆娘，算盤打得比誰都快"
+trust = 30
+place = "客棧"
+
+[people."小滿"]
+desc = "渡口船家的女兒，十四歲，眼睛一直盯著河面"
+trust = 35
+place = "渡口"
+
+[people."秦昭"]
+desc = "臨江城的捕頭，便服住在客棧裡，沒說來做什麼"
+trust = 25
+place = "客棧"
+
+[people."屠九娘"]
+desc = "黑風寨主。傳說她劫富也收過路錢，對自家弟兄極講義氣"
+trust = 20
+place = "黑風寨"
