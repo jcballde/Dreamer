@@ -31,7 +31,7 @@ def simulate(genre, games: int = 300, endless_turns: int = 60) -> dict:
     for n in range(games):
         style = "focused" if n % 2 else "random"
         run, rng = _Run(genre, f"audit{n}"), random.Random(n)
-        turns.start(run, genre)
+        turns.start(run, genre, {c["id"]: rng.choice(c["options"])["id"] for c in genre.creation})
         while run.state["phase"] == "play" and run.state["turn"] < (genre.total_turns or endless_turns):
             options = [genre.actions[i] for i in run.state["options"]]
             if style == "focused":

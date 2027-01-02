@@ -8,7 +8,7 @@ from . import GameError, dice, expansion
 ROOT = Path(__file__).resolve().parent.parent / "genres"
 FILES = ("genre", "stats", "checks", "content", "secrets")
 EFFECTS = {"text", "stat", "item", "trust", "flag", "clue", "fact"}
-CONDITIONS = {"chapter_min", "chapter_max", "flags", "no_flags", "items", "clues", "facts",
+CONDITIONS = {"chapter_min", "chapter_max", "flags", "no_flags", "items", "no_items", "clues", "facts",
               "min_stats", "max_stats", "min_clues", "guess", "here", "not_here"}
 ACTION_KEYS = {"id", "name", "kind", "npc", "each_npc", "each_location", "at", "stat", "difficulty", "weight", "once",
                "free", "ask", "min_trust", "cost", "keywords", "when", "success", "fail"}
@@ -52,6 +52,7 @@ class Genre:
             self.locations, self.facts = content["locations"], content.get("facts", {})
             self.chapters, self.endings = content["chapters"], content["endings"]
             self.events = content.get("events", [])
+            self.creation = content.get("creation", [])
             self.goals, self.epilogues = content.get("goals", []), content.get("epilogues", [])
             self.clues, self.candidates = data["secrets"].get("clues", {}), data["secrets"].get("candidates", [])
             self.actions, self._ids = {}, {a["id"] for a in content["actions"]}
@@ -132,7 +133,7 @@ class Genre:
         self._refs(where, w.get("min_stats", {}), self.stats, "數值")
         self._refs(where, w.get("max_stats", {}), self.stats, "數值")
         self._refs(where, w.get("here", []) + w.get("not_here", []), self.locations, "地點")
-        self._refs(where, w.get("items", []), self.items, "物品")
+        self._refs(where, w.get("items", []) + w.get("no_items", []), self.items, "物品")
         self._refs(where, w.get("clues", []), self.clues, "clue")
         self._refs(where, w.get("facts", []), self.facts, "fact")
         self._need(w.get("guess") in (None, "right", "wrong", "none"), f"{where} 的 guess 值錯誤")
@@ -159,6 +160,7 @@ class Genre:
             self._refs(f"NPC {k}", [n["home"]], self.locations, "地點")
             self._need({"name", "desc", "trust", "refuse"} <= set(n), f"NPC {k} 欄位不完整")
         for k, i in self.items.items():
+            self._need(not i.get("skill") or "skill" in self.labels, "有 skill 物品時，labels 要有 skill")
             self._refs(f"物品 {k}", i.get("bonus", {}), self.stats, "數值")
             self._effects(f"物品 {k}", i.get("use", {}))
 
@@ -207,6 +209,15 @@ class Genre:
             self._when("事件", e.get("when", {}))
             self._need("text" in e, "事件缺少 text")
             self._effects("事件", e.get("effects", {}))
+        ids = [c["id"] for c in self.creation]
+        self._need(len(ids) == len(set(ids)), "創角步驟的代號重複")
+        for c in self.creation:
+            options = c["options"]
+            self._need(c["title"] and len(options) >= 2 and len({o["id"] for o in options}) == len(options),
+                       f"創角步驟 {c['id']} 至少要有 2 個代號不同的選項")
+            for o in options:
+                self._need(isinstance(o["name"], str) and isinstance(o["desc"], str), f"創角選項 {o['id']} 欄位不完整")
+                self._effects(f"創角選項 {o['id']}", o.get("effects", {}))
         for e in self.endings:
             self._when(f"結局 {e['title']}", e.get("when", {}))
         for what, rows in (("目標", self.goals), ("尾聲", self.epilogues)):

@@ -42,17 +42,44 @@ def _enter_chapter(save, genre, rng) -> dict:
     return {"number": number, "title": chapter["title"], "text": chapter["intro"], "changes": changes}
 
 
-def start(save, genre) -> dict:
+def create_hero(save, genre, picks: dict, about: str, rng) -> list[str]:
+    """套用創角的選擇，傳回變動；沒選的步驟用第一個選項。"""
+    extra = set(picks) - {c["id"] for c in genre.creation}
+    if extra:
+        raise GameError(f"沒有這個創角步驟：{'、'.join(map(str, extra))}")
+    changes = []
+    save.state["profile"], save.state["about"] = {}, about
+    for c in genre.creation:
+        wanted = picks.get(c["id"], c["options"][0]["id"])
+        option = next((o for o in c["options"] if o["id"] == wanted), None)
+        if option is None:
+            raise GameError(f"{c['title']}沒有「{wanted}」這個選項。")
+        save.state["profile"][c["id"]] = option["id"]
+        changes += st.apply(save.state, genre, option.get("effects", {}), rng, save.sealed)
+    return changes
+
+
+def start(save, genre, picks: dict | None = None, about: str = "") -> dict:
     rng = _rng(save)
+    changes = create_hero(save, genre, picks or {}, about, rng)
     opening = _enter_chapter(save, genre, rng)
+    opening["changes"][:0] = changes  # 與紀錄共用同一份清單
     _pick_options(save, genre, rng)
     return opening
 
 
-def new_game(name: str, genre, player: str, seed: str | None = None):
+class _Blank:
+    """不落地的空白局，只供檢查創角選項。"""
+    def __init__(self, genre):
+        self.state, self.sealed = st.create(genre, ""), {}
+
+
+def new_game(name: str, genre, player: str, seed: str | None = None,
+             picks: dict | None = None, about: str = ""):
     """建立存檔並進入第一章，傳回 (存檔, 章節開場)。"""
+    create_hero(_Blank(genre), genre, picks or {}, about, random.Random(0))  # 選項有錯就先報錯，不留下半個存檔
     save = Save.create(name, st.create(genre, player), secrets.draw(genre, seed), genre)
-    opening = start(save, genre)
+    opening = start(save, genre, picks, about)
     save.write()
     return save, opening
 
@@ -211,8 +238,8 @@ def upgradable(save) -> bool:
     return not new.has_secret and new.version > g.version
 
 
-def upgrade(save):
-    """保留進度，換成新版題材包。"""
+def upgrade(save, picks: dict | None = None, about: str = ""):
+    """保留進度，換成新版題材包；新版才有的創角與開局物品，在這時補上。"""
     if not upgradable(save):
         raise GameError("這一局不能更新。")
     genre = genres.Genre(save.genre.id, genres.load(save.genre.id).texts, save.genre.added)
@@ -225,6 +252,11 @@ def upgrade(save):
     for k, d in genre.stats.items():
         state["stats"].setdefault(k, d["initial"])
     rng = _rng(save)
+    late = {k: n for k, n in genre.meta.get("start_items", {}).items() if k not in save.genre.items}
+    changes = st.apply(state, genre, {"item": late}, rng, save.sealed)
+    if not state.get("profile"):
+        changes += create_hero(save, genre, picks or {}, about, rng)
+    save.log.append({"type": "upgrade", "chapter": st.chapter(state, genre), "changes": changes, "gained": []})
     if state["phase"] == "guess" and genre.endless:
         state["phase"] = "play"
         _enter_chapter(save, genre, rng)

@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from engine import GameError, api, audit, browser, dice, genre as genres, relations, rules, secrets, state as st, turns, web
+from engine import GameError, api, audit, browser, dice, genre as genres, items, relations, rules, secrets, state as st, turns, web
 from engine.__main__ import main
 from engine.storage import Save
 
@@ -46,7 +46,8 @@ class FullGame(Base):
             g = genres.load(name)
             with self.subTest(name):
                 turns_ = g.total_turns or 45
-                code, out = self.cli("new", name, name)
+                picks = [f"{c['id']}={c['options'][-1]['id']}" for c in g.creation]
+                code, out = self.cli("new", name, name, *(["--pick", *picks] if picks else []))
                 self.assertEqual(code, 0, out)
                 truths = [c["truth"] for c in g.candidates]
                 for turn in range(1, turns_ + 1):
@@ -404,6 +405,48 @@ class OpenWorld(Base):
         self.assertIn("chat_qin", ids())
         self.assertFalse(ids() & {"town_work", "chat_mo", "go_city"})
 
+    def test_hero_creation(self):
+        """選擇會改數值、來歷與提示詞；選項有錯就不留存檔。"""
+        self.assertEqual(self.cli("new", "x", "jianghu")[0], 1)
+        for bad in ({"art": "nope"}, {"nope": "x"}, {"art": 3}, "x"):
+            with self.assertRaises(GameError):
+                api.new({"genre": "jianghu", "save": "bad", "picks": bad})
+        self.assertFalse((self.root / "bad").exists())
+        g = genres.load("jianghu")
+        base = {k: d["initial"] for k, d in g.stats.items()}
+        view = api.new({"genre": "jianghu", "save": "h", "name": "阿青", "about": "怕水",
+                        "picks": {"origin": "performer", "art": "fist", "temper": "quiet"}})
+        save = Save.load("h")
+        self.assertEqual((save.state["stats"]["speech"], save.state["stats"]["agility"]), (base["speech"] + 1, base["agility"] + 1))
+        self.assertIn("戲班", view["opening"])
+        self.assertIn("學會武學：拳腳", view["history"][0]["changes"])
+        self.assertTrue(next(i for i in view["items"] if i["name"] == "拳腳")["skill"])
+        turns.act(save, g, g.actions["rest"])
+        prompt = api.narration_prompt(save, len(save.log) - 1, "", "", [])
+        for word in ("怕水", "沉默寡言", "拳腳"):
+            self.assertIn(word, prompt)
+
+    def test_sword_is_clumsy_until_taught(self):
+        save, g = self.new("jianghu")
+        bonus = lambda *bag: items.bonus(dict.fromkeys(bag, 1), g.items, "arm")
+        self.assertIn("old_sword", save.state["items"])
+        self.assertEqual([bonus("old_sword"), bonus("old_sword", "sword"), bonus("zhaoshui", "sword"), bonus("art_fist", "art_sword")],
+                         [-1, 1, 2, 1])
+        learn, teach = g.actions["learn_dart"], g.actions["sword_master_it"]
+        save.state["location"] = "woods"
+        self.assertIn(learn, rules.available(save.state, g))
+        self.assertNotIn(g.actions["use_dart"], rules.available(save.state, g))
+        while "art_dart" not in save.state["items"]:
+            save.state["stats"]["qi"] = 10
+            turns.act(save, g, learn)
+        self.assertNotIn(learn, rules.available(save.state, g))
+        self.assertIn(g.actions["use_dart"], rules.available(save.state, g))
+        save.state["location"], save.state["flags"] = "valley", ["sword_found"]
+        while "zhaoshui" not in save.state["items"]:
+            self.assertIn(teach, rules.available(save.state, g))
+            turns.act(save, g, teach)
+        self.assertNotIn("old_sword", save.state["items"])
+
     def test_small_talk_needs_no_roll(self):
         save, g = self.new("jianghu")
         for text, want in {"跟老莫聊聊天氣": "chat_mo", "跟老莫說說我的見聞": "talk_mo_true", "跟大家打招呼": "improv_chat",
@@ -441,7 +484,7 @@ class OpenWorld(Base):
                 self.assertTrue(any(c.startswith("主線：") for c in r["changes"]))
                 goals.append(rules.goal(save.state, g))
             self.assertEqual(len(set(goals)), 6)
-            self.assertFalse([a for a in rules.available(save.state, g) if a["kind"] == "main"])
+            self.assertFalse([a for a in rules.available(save.state, g) if a["kind"] == "main" and a["id"] != "sword_master_it"])
             save.state["turn"] = max(10, save.state["turn"])
             save.state["phase"] = "play"
             text = turns.guess(save, g, "none")["text"]
@@ -540,7 +583,7 @@ class OpenWorld(Base):
 
     def test_old_save_upgrades_to_endless(self):
         g = genres.load("jianghu")
-        texts = g.texts | {"genre": g.texts["genre"].replace("endless = true", "").replace("version = 2", "").replace("[expand]", "[expand]\nmax_chapters = 12")}
+        texts = g.texts | {"genre": g.texts["genre"].replace("endless = true", "").replace("version = 3", "").replace("[expand]", "[expand]\nmax_chapters = 12")}
         old = genres.Genre("jianghu", texts)
         save = Save.create("old", st.create(old, "甲"), secrets.draw(old, "s"), old)
         turns.start(save, old)
@@ -553,12 +596,16 @@ class OpenWorld(Base):
         save = Save.load("old")
         self.assertIn("主線", api.view(save)["upgrade"])
         stats = dict(save.state["stats"])
-        view = api.upgrade({"save": "old", "seq": save.state["seq"]})
+        save.state["profile"] = {}
+        save.write()
+        self.assertEqual([c["id"] for c in api.view(save)["creation"]], ["origin", "art", "temper"])
+        view = api.upgrade({"save": "old", "seq": save.state["seq"], "picks": {"origin": "hunter", "art": "blade"}})
+        self.assertEqual([p["name"] for p in view["profile"]], ["山野獵戶", "刀法", "爽快直率"])
         self.assertEqual((view["phase"], view["turn"], view["total"], view["upgrade"]), ("play", 30, None, ""))
         self.assertIn("舊劍", view["goal"])
         again = Save.load("old")
         self.assertIn("c2_dock", again.genre.locations)
-        self.assertEqual(again.state["stats"]["arm"], stats["arm"])
+        self.assertEqual(again.state["stats"]["agility"], stats["agility"] + 1)
         self.assertIn("go_c2_dock", {a["id"] for a in rules.available(again.state, again.genre)})
         mystery, _ = self.new("wuxia")
         with self.assertRaises(GameError):

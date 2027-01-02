@@ -14,8 +14,15 @@ def change(bag: dict, item: str, amount: int) -> int:
 
 
 def bonus(bag: dict, defs: dict, stat: str) -> int:
-    """持有中的物品對某項數值的加值（同種物品不疊加）。"""
-    return sum(defs[i].get("bonus", {}).get(stat, 0) for i in bag)
+    """持有中的物品對某項數值的加值。同種物品不疊加；同一個 slot（例如兵器）只算最好的那件。"""
+    total, slots = 0, {}
+    for i in bag:
+        value = defs[i].get("bonus", {}).get(stat, 0)
+        if slot := defs[i].get("slot"):
+            slots.setdefault(slot, []).append(value)
+        else:
+            total += value
+    return total + sum(max(v) for v in slots.values())
 
 
 def usable(bag: dict, defs: dict, item: str) -> dict:

@@ -16,7 +16,9 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.75 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
 button, input, select { font: inherit; color: inherit; }
-dialog { max-width: min(420px, calc(100vw - 32px)); padding: 20px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+dialog { max-height: 90vh; overflow: auto; max-width: min(420px, calc(100vw - 32px)); padding: 20px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+dialog #ask-hero { display: grid; }
+#hero, #ask-hero { display: grid; gap: 12px; } #hero:empty, dialog #ask-hero:empty { display: none; } #hero h2, #ask-hero h2 { margin: 8px 0 0; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .row { display: flex; align-items: center; gap: 8px; }
@@ -104,6 +106,7 @@ aside li { font-size: 14px; line-height: 1.6; margin-bottom: 8px; }
       <label>題材<select id="genre"></select></label>
       <p class="dim" id="opening"></p>
       <label>主角名字<input id="name" maxlength="20" placeholder="無名" autocomplete="off"></label>
+      <div id="hero"></div>
       <button class="primary" id="start">開始</button>
     </form>
   </section>
@@ -129,7 +132,7 @@ aside li { font-size: 14px; line-height: 1.6; margin-bottom: 8px; }
   </main>
   <aside id="side"></aside>
 </div>
-<dialog id="ask"><p id="ask-text"></p><div><button id="ask-no">取消</button><button id="ask-yes" class="primary">確定</button></div></dialog>
+<dialog id="ask"><p id="ask-text"></p><div id="ask-hero"></div><div><button id="ask-no">取消</button><button id="ask-yes" class="primary">確定</button></div></dialog>
 <!--BUNDLE-->
 <script type="module">
 const $ = id => document.getElementById(id);
@@ -144,7 +147,8 @@ function el(tag, cls, text, ...kids) {
 function btn(text, run, cls) { const b = el("button", cls, text); b.type = "button"; b.onclick = run; return b; }
 let backend = null, game = null, busy = false, packs = [];
 
-function confirmBox(text) {
+function confirmBox(text, steps) {
+  heroForm($("ask-hero"), steps);
   return new Promise(done => {
     $("ask-text").textContent = text;
     $("ask-yes").onclick = () => $("ask").close("yes");
@@ -410,7 +414,25 @@ function showQuota() {
   $("quota").textContent = !game || game.phase === "over" || !aiOn() || n === Infinity ? "" :
     n ? `今天還能請 Claude ${n} 次` : "今天的 Claude 次數用完了，0 點補滿。仍可繼續玩，顯示簡短版。";
 }
-function pickGenre() { $("opening").textContent = packs.find(g => g.id === $("genre").value)?.opening ?? ""; }
+// 創角表單：開新局與舊局更新時共用
+function heroForm(box, steps) {
+  const row = c => {
+    const pick = el("select"), note = el("span", "dim");
+    pick.dataset.step = c.id;
+    pick.append(...c.options.map(o => new Option(o.name, o.id)));
+    pick.onchange = () => { note.textContent = c.options.find(o => o.id === pick.value).desc; };
+    pick.onchange();
+    return el("label", "", null, c.title, pick, note);
+  };
+  const about = el("input"); about.maxLength = 100; about.placeholder = "例如：怕水，欠了師兄一條命"; about.className = "about"; about.autocomplete = "off";
+  box.replaceChildren(...(steps?.length ? [el("h2", "", "創造主角"), ...steps.map(row), el("label", "", null, "自述（可不填，只影響 Claude 敘事）", about)] : []));
+}
+const heroPicks = box => ({ picks: Object.fromEntries([...box.querySelectorAll("select")].map(x => [x.dataset.step, x.value])), about: box.querySelector(".about")?.value ?? "" });
+function pickGenre() {
+  const g = packs.find(g => g.id === $("genre").value);
+  $("opening").textContent = g?.opening ?? "";
+  if ($("hero").dataset.genre !== g?.id) { heroForm($("hero"), g?.creation); $("hero").dataset.genre = g?.id; }
+}
 
 function entry(h) {
   const list = c => c.length && el("ul", "changes", null, ...c.map(x => el("li", "", x)));
@@ -458,7 +480,7 @@ function render(g) {
   if (g.can_end && !g.has_secret) $("accuse").append(btn(`${g.labels.guess}，寫下結局`, async () =>
     await confirmBox(`現在${g.labels.guess}？這一局會就此結束，依你的經歷寫下結局。`) && send("guess", { target: "none" })));
   if (g.upgrade && backend.quota) $("accuse").append(btn("更新到新版劇本", async () =>
-    await confirmBox(`${g.upgrade}進度全部保留，更新之後不能換回來。`) && send("upgrade", {})));
+    await confirmBox(`${g.upgrade}進度全部保留，更新之後不能換回來。`, g.creation) && send("upgrade", heroPicks($("ask-hero")))));
   $("goal").textContent = g.goal && g.phase === "play" ? `${g.labels.goal}：${g.goal}` : "";
   offerChapter(); showQuota();
   if (g.phase === "over") $("accuse").append(btn("回到首頁", () => location.hash = "", "primary"));
@@ -469,10 +491,12 @@ function render(g) {
       const fill = el("i"); fill.style.width = `${(s.value - s.min) / (s.max - s.min) * 100}%`;
       return el("li", "stat", null, el("span", "", s.name), el("span", "bar", null, fill), el("b", "", `${s.value}/${s.max}`));
     })),
+    g.profile.length > 0 && block("身世", [...g.profile.map(p => el("li", "", `${p.title}：${p.name}`)), g.about && el("li", "dim", g.about)].filter(Boolean)),
+    g.labels.skill && block(g.labels.skill, g.items.filter(i => i.skill).map(i => el("li", "item", null, el("span", "", i.name, el("div", "dim", i.desc))))),
     g.has_secret && block(g.labels.clue, g.clues.map(c => el("li", "", null, el("strong", "", c.name), el("div", "", c.text)))),
     block(g.labels.fact, g.facts.map(f => el("li", "", f))),
     block("人物", g.npcs.map(n => el("li", "", null, el("strong", "", n.name), el("span", "dim", `　${g.labels.trust} ${n.trust}${n.place ? "・" + n.place : ""}`), el("div", "", n.desc)))),
-    block("物品", g.items.map(i => el("li", "item", null, el("span", "", `${i.name} ×${i.count}`, el("div", "dim", i.desc)),
+    block("物品", g.items.filter(i => !i.skill).map(i => el("li", "item", null, el("span", "", `${i.name} ×${i.count}`, el("div", "dim", i.desc)),
       i.usable && g.phase === "play" && btn("使用", () => send("use", { item: i.name }))))),
     !g.has_secret && block("去處", g.places.map(p => el("li", p === g.location ? "" : "dim", p === g.location ? `${p}（你在這裡）` : p)))].filter(Boolean));
 }
@@ -597,7 +621,7 @@ $("new").onsubmit = async e => {
   e.preventDefault();
   $("start").disabled = true; $("home-error").textContent = "";
   try {
-    const g = await backend.send("new", { genre: $("genre").value, name: $("name").value });
+    const g = await backend.send("new", { genre: $("genre").value, name: $("name").value, ...heroPicks($("hero")) });
     location.hash = encodeURIComponent(g.save);
   } catch (err) { $("home-error").textContent = err.message; }
   finally { $("start").disabled = false; }

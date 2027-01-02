@@ -3,7 +3,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import GameError, audit, genre as genres, rules, state as st, turns, web
+from . import GameError, api, audit, genre as genres, rules, state as st, turns, web
 from .storage import Save, names
 
 
@@ -71,6 +71,8 @@ def show_result(r):
 def show_status(save, genre):
     s, label = save.state, genre.labels
     print(f"{s['player']}｜{genre.meta['name']}｜已完成 {s['turn']}{_of(genre)} 回合")
+    for p in st.profile(s, genre):
+        print(f"{p['title']}：{p['name']}")
     print("數值：" + "、".join(f"{d['name']} {s['stats'][k]}/{d['max']}" for k, d in genre.stats.items()))
     print("物品：" + ("、".join(f"{genre.items[k]['name']}×{n}（{genre.items[k]['desc']}）"
                               for k, n in s["items"].items()) or "無"))
@@ -102,8 +104,14 @@ def cmd_list(_):
 
 def cmd_new(args):
     g = genres.load(args.genre)
-    save, opening = turns.new_game(args.save, g, args.name, args.seed)
-    print(f"《{g.meta['name']}》\n{g.meta['opening']}")
+    picks = dict(p.partition("=")[::2] for p in args.pick)
+    missing = [c for c in g.creation if c["id"] not in picks]
+    if missing:
+        raise GameError("這個題材要先創角，請玩家選擇後用 --pick 步驟=選項 帶入：\n" + "\n".join(
+            f"{c['title']}（{c['id']}）\n" + "\n".join(f"  ・{o['id']}：{o['name']}。{o['desc']}" for o in c["options"])
+            for c in missing))
+    save, opening = turns.new_game(args.save, g, args.name, args.seed, picks, args.about[:100])
+    print(f"《{g.meta['name']}》\n{api.opening(save)}")
     _chapter(opening)
     show_options(save, g)
 
@@ -247,6 +255,8 @@ def main(argv=None) -> int:
     q = add("new", cmd_new, "開新局")
     q.add_argument("genre", help="題材名稱")
     q.add_argument("--name", default="無名", help="主角名字")
+    q.add_argument("--pick", nargs="+", default=[], metavar="步驟=選項", help="創角的選擇")
+    q.add_argument("--about", default="", help="主角自述，只影響敘事")
     q.add_argument("--seed", help="測試用亂數種子；知道種子就能推得答案")
     q = add("act", cmd_act, "行動一回合")
     q.add_argument("choice", nargs="?", help="選項編號 1–3")

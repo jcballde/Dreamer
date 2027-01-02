@@ -10,7 +10,7 @@ def create(genre, player: str) -> dict:
         "items": dict(genre.meta.get("start_items", {})),
         "relations": {k: n["trust"] for k, n in genre.npcs.items()},
         "flags": [], "clues": {}, "facts": {}, "done": [], "options": [], "last": None,
-        "guess": None, "ending": None,
+        "guess": None, "ending": None, "profile": {}, "about": "",
     }
 
 
@@ -18,6 +18,13 @@ def chapter(state: dict, genre) -> int:
     """目前章數（從 1 起算）。"""
     number = state["turn"] // genre.meta["turns_per_chapter"] + 1
     return number if genre.endless else min(number, len(genre.chapters))
+
+
+def profile(state: dict, genre) -> list[dict]:
+    """玩家開局時選的身分。舊存檔或沒有創角的題材是空的。"""
+    chosen = state.get("profile", {})
+    return [{"title": c["title"], "name": o["name"], "text": o.get("text", "")}
+            for c in genre.creation for o in c["options"] if chosen.get(c["id"]) == o["id"]]
 
 
 def _signed(n: int) -> str:
@@ -43,7 +50,9 @@ def apply(state: dict, genre, effects: dict, rng, sealed: dict, npc: str | None 
             bottomed.append(key)
     for key, value in effects.get("item", {}).items():
         delta = items.change(state["items"], key, dice.roll(value, rng))
-        if delta:
+        if delta > 0 and genre.items[key].get("skill"):
+            out.append(f"學會{genre.labels['skill']}：{genre.items[key]['name']}")
+        elif delta:
             out.append(f"{genre.items[key]['name']} {_signed(delta)}")
     for key, value in effects.get("trust", {}).items():
         who = npc if key == "*" else key

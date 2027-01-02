@@ -4,7 +4,7 @@
 
 ## 開局
 1. `python3 -m engine genres` 列出題材，請玩家選題材、主角名字。
-2. `python3 -m engine new <存檔名> <題材> --name <主角名>`；續玩用 `load <存檔名>`。不要使用 `--seed`。
+2. `python3 -m engine new <存檔名> <題材> --name <主角名>`；續玩用 `load <存檔名>`。題材要創角時，指令會列出選項，請玩家選好再用 `--pick` 帶入，不替玩家選。不要使用 `--seed`。
    玩家想用自己的一段話開新故事時，改讀 `docs/create.md` 照做。
 3. 選定後才讀 `genres/<題材>/rules.md` 與 `style.md`。不讀其他題材，**遊玩時不讀 `secrets.toml`**。
 

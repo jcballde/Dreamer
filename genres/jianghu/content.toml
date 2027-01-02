@@ -57,12 +57,15 @@ use = { text = "酒入喉頭，丹田慢慢熱了起來。", stat = { qi = 4, hp
 [items.sword]
 name = "青鋼劍"
 desc = "武藝＋1"
+slot = "兵器"
 bonus = { arm = 1 }
 
 [items.manual]
-name = "流雲劍譜"
-desc = "武藝＋1，身法＋1"
-bonus = { arm = 1, agility = 1 }
+name = "流雲劍法"
+desc = "落霞派的上乘劍法。武藝＋2，身法＋1"
+skill = true
+slot = "武學"
+bonus = { arm = 2, agility = 1 }
 
 [items.horse]
 name = "棗紅馬"
@@ -78,6 +81,96 @@ bonus = { wit = 1 }
 name = "黑風令"
 desc = "口才＋1"
 bonus = { speech = 1 }
+
+# slot 相同的只算最好的一件；skill = true 會列在「武學」
+[items.old_sword]
+name = "舊劍"
+desc = "又沉又偏，怎麼使都不順手。武藝−1，有更好的兵器時不影響"
+slot = "兵器"
+bonus = { arm = -1 }
+
+[items.zhaoshui]
+name = "照水劍"
+desc = "還是那把舊劍，如今握在手裡剛剛好。武藝＋2"
+slot = "兵器"
+bonus = { arm = 2 }
+
+[items.art_sword]
+name = "劍法"
+desc = "武藝＋1"
+skill = true
+slot = "武學"
+bonus = { arm = 1 }
+
+[items.art_blade]
+name = "刀法"
+desc = "武藝＋1"
+skill = true
+slot = "武學"
+bonus = { arm = 1 }
+
+[items.art_blade2]
+name = "斷水刀"
+desc = "武藝＋2"
+skill = true
+slot = "武學"
+bonus = { arm = 2 }
+
+[items.art_fist]
+name = "拳腳"
+desc = "武藝＋1"
+skill = true
+slot = "武學"
+bonus = { arm = 1 }
+
+[items.art_fist2]
+name = "崩山拳"
+desc = "武藝＋2"
+skill = true
+slot = "武學"
+bonus = { arm = 2 }
+
+[items.art_dart]
+name = "飛石"
+desc = "身法＋1"
+skill = true
+slot = "武學"
+bonus = { agility = 1 }
+
+[items.art_dart2]
+name = "聽風石"
+desc = "身法＋2"
+skill = true
+slot = "武學"
+bonus = { agility = 2 }
+
+[items.art_qing]
+name = "輕功"
+desc = "身法＋1"
+skill = true
+slot = "武學"
+bonus = { agility = 1 }
+
+[items.art_qing2]
+name = "踏水無痕"
+desc = "身法＋2"
+skill = true
+slot = "武學"
+bonus = { agility = 2 }
+
+[items.art_inner]
+name = "吐納"
+desc = "見識＋1"
+skill = true
+slot = "武學"
+bonus = { wit = 1 }
+
+[items.art_inner2]
+name = "歸元訣"
+desc = "見識＋2"
+skill = true
+slot = "武學"
+bonus = { wit = 2 }
 
 [facts]
 rumor_valley = "老莫說，忘憂谷的葉半夏醫術通神，只收肯彎腰採藥的人。"
@@ -99,9 +192,139 @@ sword_duel = "你擊敗韓厲，逼他說出二十年前的真相。"
 sword_truth = "韓厲在臨江城當眾認了罪，二十年前的舊案重新開了卷。"
 sword_rest = "沈照水選擇放下，把舊劍正式交給了你。"
 
+# ---- 創角：沒選時用第一個選項 ----
+
+[[creation]]
+id = "origin"
+title = "出身"
+
+[[creation.options]]
+id = "escort"
+name = "鏢局子弟"
+desc = "武藝＋1，秦昭對你印象不壞"
+text = "你在鏢局長大，跟著叔伯走過幾趟短鏢。鏢局散了以後，你一個人上了路。"
+effects = { stat = { arm = 1 }, trust = { qin = 5 } }
+
+[[creation.options]]
+id = "scholar"
+name = "落第書生"
+desc = "見識＋1，口才＋1"
+text = "你考了三回，三回落榜。收起書本那天，你忽然想看看書裡沒寫的地方。"
+effects = { stat = { wit = 1, speech = 1 } }
+
+[[creation.options]]
+id = "hunter"
+name = "山野獵戶"
+desc = "身法＋1，多帶一份金創藥"
+text = "你在山裡長大，認得獸徑，也認得風向。山下的人情世故，你還在學。"
+effects = { stat = { agility = 1 }, item = { salve = 1 } }
+
+[[creation.options]]
+id = "herbalist"
+name = "藥舖學徒"
+desc = "見識＋1，多帶一份金創藥，葉半夏對你印象不壞"
+text = "你在藥舖搗了六年的藥，手上的氣味洗也洗不掉。"
+effects = { stat = { wit = 1 }, item = { salve = 1 }, trust = { ye = 5 } }
+
+[[creation.options]]
+id = "performer"
+name = "跑江湖賣藝的"
+desc = "口才＋1，身法＋1"
+text = "你跟著戲班走過許多碼頭，翻得了筋斗，也接得住冷場。"
+effects = { stat = { speech = 1, agility = 1 } }
+
+[[creation.options]]
+id = "orphan"
+name = "山寨養大的孤兒"
+desc = "武藝＋1，屠九娘對你印象不壞，秦昭對你有戒心"
+text = "你不記得爹娘，只記得寨裡的火堆。後來寨子沒了，你學會不提這段。"
+effects = { stat = { arm = 1 }, trust = { tu = 8, qin = -5 } }
+
+[[creation]]
+id = "art"
+title = "武學底子"
+
+[[creation.options]]
+id = "none"
+name = "還沒學過"
+desc = "見識＋1，口才＋1。之後可以到各地找人學"
+text = "你沒有正經學過武，遇事多半靠腦子和嘴。"
+effects = { stat = { wit = 1, speech = 1 } }
+
+[[creation.options]]
+id = "sword"
+name = "劍法"
+desc = "武藝＋1。可以以劍會友，揚名較快"
+text = "你學過幾年劍，只是慣用的是輕劍。"
+effects = { item = { art_sword = 1 } }
+
+[[creation.options]]
+id = "blade"
+name = "刀法"
+desc = "武藝＋1。可以接刀口上的活，賺得多也傷得重"
+text = "你使的是刀，招式不多，勝在乾脆。"
+effects = { item = { art_blade = 1 } }
+
+[[creation.options]]
+id = "fist"
+name = "拳腳"
+desc = "武藝＋1。平穩，不易受傷"
+text = "你信得過的兵器，只有自己這雙手。"
+effects = { item = { art_fist = 1 } }
+
+[[creation.options]]
+id = "dart"
+name = "飛石"
+desc = "身法＋1。可以暗中出手幫人"
+text = "你從小用石子打鳥，十丈之內很少落空。"
+effects = { item = { art_dart = 1 } }
+
+[[creation.options]]
+id = "qing"
+name = "輕功"
+desc = "身法＋1。可以夜行送信"
+text = "你打架不行，跑起來卻少有人追得上。"
+effects = { item = { art_qing = 1 } }
+
+[[creation.options]]
+id = "inner"
+name = "吐納"
+desc = "見識＋1。回復內力特別快"
+text = "教你吐納的老人只說，急不得。"
+effects = { item = { art_inner = 1 } }
+
+[[creation]]
+id = "temper"
+title = "性情"
+
+[[creation.options]]
+id = "frank"
+name = "爽快直率"
+desc = "只影響敘事"
+
+[[creation.options]]
+id = "quiet"
+name = "沉默寡言"
+desc = "只影響敘事"
+
+[[creation.options]]
+id = "shrewd"
+name = "精明謹慎"
+desc = "只影響敘事"
+
+[[creation.options]]
+id = "soft"
+name = "面冷心熱"
+desc = "只影響敘事"
+
+[[creation.options]]
+id = "playful"
+name = "玩世不恭"
+desc = "只影響敘事"
+
 # 主線目標：由上而下，最後一個符合條件的生效
 [[goals]]
-text = "背上舊劍的布條鬆了，底下似乎刻著字。找個見多識廣的人看看，老莫或臨江城的兵器舖都行。"
+text = "背上的舊劍怎麼使都不順手。劍柄的布條鬆了，底下似乎刻著字。找個見多識廣的人看看，老莫或臨江城的兵器舖都行。"
 
 [[goals]]
 when = { flags = ["sword_mark"] }
@@ -117,7 +340,7 @@ text = "沈照水帶傷去了忘憂谷。到谷裡找找看。"
 
 [[goals]]
 when = { flags = ["sword_found"] }
-text = "往事已明。去臨江城面對韓厲，或留在忘憂谷，聽聽沈照水的意思。"
+text = "往事已明。去臨江城面對韓厲，或留在忘憂谷，聽聽沈照水的意思。這把劍該怎麼使，也可以問他。"
 
 [[goals]]
 when = { flags = ["sword_done"] }
@@ -668,6 +891,258 @@ once = true
 when = { here = ["valley"], flags = ["sword_found"], no_flags = ["sword_done"] }
 keywords = ["放下", "往事", "喝茶", "還劍"]
 success = { text = "你把劍放在他膝上。他摸了很久，又推回給你：「我守過它，現在換你了。」茶涼了，誰也沒有提起那個名字。", flag = ["sword_done", "sword_rest"], fact = ["sword_rest"], stat = { wit = 1, qi = 5 }, trust = { ye = 8, gu = 8 } }
+
+# ---- 武學：各地都有人能教，學過的可以派上用場 ----
+
+[[actions]]
+id = "learn_sword"
+name = "在落霞山外院跟著學劍"
+kind = "learn"
+at = "mount"
+stat = "arm"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["mount"], no_items = ["art_sword"] }
+cost = { qi = 1 }
+keywords = ["學劍", "劍法", "外院"]
+success = { text = "外院的師兄糾正了你一整天的手腕。日落時，你終於刺出像樣的一劍。", item = { art_sword = 1 } }
+fail = { text = "你的劍總是慢半拍，師兄搖搖頭，讓你明日再來。", stat = { qi = -1 } }
+
+[[actions]]
+id = "learn_blade"
+name = "跟寨裡的老刀客學刀"
+kind = "learn"
+at = "fort"
+stat = "arm"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["fort"], no_items = ["art_blade"] }
+cost = { qi = 1 }
+keywords = ["學刀", "刀法", "老刀客"]
+success = { text = "老刀客只教了三刀，卻讓你劈了三百根柴。最後一根，斷口平整如鏡。", item = { art_blade = 1 } }
+fail = { text = "刀還沒舉穩，就被他一腳踢飛。", stat = { qi = -1 } }
+
+[[actions]]
+id = "learn_fist"
+name = "向鐵舖師傅討教拳腳"
+kind = "learn"
+at = "town"
+stat = "arm"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["town"], no_items = ["art_fist"] }
+cost = { qi = 1 }
+keywords = ["學拳", "拳腳", "拳法"]
+success = { text = "師傅放下鐵錘，說打鐵和打拳是同一個道理：力氣從腳底來。你試了一回，木樁應聲裂開。", item = { art_fist = 1 } }
+fail = { text = "你使盡力氣，木樁紋風不動，手倒腫了。", stat = { qi = -1 } }
+
+[[actions]]
+id = "learn_dart"
+name = "跟老獵戶學打飛石"
+kind = "learn"
+at = "woods"
+stat = "agility"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["woods"], no_items = ["art_dart"] }
+cost = { qi = 1 }
+keywords = ["飛石", "暗器", "老獵戶"]
+success = { text = "老獵戶指著三十步外的松果。到傍晚，你十顆能中七顆。", item = { art_dart = 1 } }
+fail = { text = "石子全打在樹幹上，驚飛了一林子的鳥。", stat = { qi = -1 } }
+
+[[actions]]
+id = "learn_qing"
+name = "向橋頭賣藝人請教輕功"
+kind = "learn"
+at = "city"
+stat = "agility"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["city"], no_items = ["art_qing"] }
+cost = { qi = 1 }
+keywords = ["輕功", "賣藝人", "木樁"]
+success = { text = "賣藝人讓你在河邊的木樁上走了三天。第三天夜裡，你沒有再落水。", item = { art_qing = 1 } }
+fail = { text = "你又一次掉進河裡，岸上的人笑得直不起腰。", stat = { qi = -1 } }
+
+[[actions]]
+id = "learn_inner"
+name = "隨谷中老道學吐納"
+kind = "learn"
+at = "valley"
+stat = "wit"
+difficulty = "中"
+weight = 3
+once = true
+when = { here = ["valley"], no_items = ["art_inner"] }
+cost = { qi = 1 }
+keywords = ["吐納", "內功", "老道"]
+success = { text = "你在溪邊坐了一夜，聽見自己的呼吸和水聲慢慢合在一起。", item = { art_inner = 1 } }
+fail = { text = "你坐不到半炷香就睡著了，醒來滿臉是蚊子包。", stat = { qi = -1 } }
+
+[[actions]]
+id = "deep_blade"
+name = "求老刀客傳你斷水刀"
+kind = "learn"
+at = "fort"
+stat = "arm"
+difficulty = "難"
+weight = 3
+once = true
+when = { here = ["fort"], chapter_min = 3, items = ["art_blade"] }
+cost = { qi = 3 }
+keywords = ["斷水刀", "精進", "刀法"]
+success = { text = "一刀劈下，溪水分作兩股，過了一息才合攏。老刀客把自己的刀鞘送給了你。", item = { art_blade2 = 1 } }
+fail = { text = "刀勢收不住，你被自己的力道帶得摔了出去。", stat = { hp = -2 } }
+
+[[actions]]
+id = "deep_fist"
+name = "與鐵舖師傅試演崩山拳"
+kind = "learn"
+at = "town"
+stat = "arm"
+difficulty = "難"
+weight = 3
+once = true
+when = { here = ["town"], chapter_min = 3, items = ["art_fist"] }
+cost = { qi = 3 }
+keywords = ["崩山拳", "精進", "拳法"]
+success = { text = "一拳落下，整座鐵砧挪了半尺。師傅愣了一下，哈哈大笑。", item = { art_fist2 = 1 } }
+fail = { text = "你的拳頭撞上鐵砧，疼得半天說不出話。", stat = { hp = -2 } }
+
+[[actions]]
+id = "deep_dart"
+name = "蒙上眼睛，聽風打石"
+kind = "learn"
+at = "woods"
+stat = "agility"
+difficulty = "難"
+weight = 3
+once = true
+when = { here = ["woods"], chapter_min = 3, items = ["art_dart"] }
+cost = { qi = 3 }
+keywords = ["聽風", "精進", "飛石"]
+success = { text = "風聲裡有一片葉子落下。你抬手，石子穿葉而過。", item = { art_dart2 = 1 } }
+fail = { text = "你一腳踩空，滾下了土坡。", stat = { hp = -2 } }
+
+[[actions]]
+id = "deep_qing"
+name = "在江面上練踏水的功夫"
+kind = "learn"
+at = "city"
+stat = "agility"
+difficulty = "難"
+weight = 3
+once = true
+when = { here = ["city"], chapter_min = 3, items = ["art_qing"] }
+cost = { qi = 3 }
+keywords = ["踏水", "精進", "輕功"]
+success = { text = "你踏過七隻漂木，鞋面竟沒有濕透。岸上的船夫忘了搖櫓。", item = { art_qing2 = 1 } }
+fail = { text = "第三步就沉了下去，嗆了滿口江水。", stat = { hp = -2 } }
+
+[[actions]]
+id = "deep_inner"
+name = "參悟歸元訣的最後一頁"
+kind = "learn"
+at = "valley"
+stat = "wit"
+difficulty = "難"
+weight = 3
+once = true
+when = { here = ["valley"], chapter_min = 3, items = ["art_inner"] }
+cost = { qi = 3 }
+keywords = ["歸元訣", "精進", "吐納"]
+success = { text = "書頁上什麼也沒寫。你看了三天，忽然笑了出來。", item = { art_inner2 = 1 } }
+fail = { text = "你越想越亂，真氣岔了道，胸口悶了半日。", stat = { hp = -2 } }
+
+[[actions]]
+id = "use_sword"
+name = "以劍會友，找人切磋"
+kind = "style"
+stat = "arm"
+difficulty = "中"
+weight = 1
+when = { items = ["art_sword"] }
+cost = { qi = 1 }
+keywords = ["切磋", "比劍", "以劍會友"]
+success = { text = "三招過後，對方收劍抱拳：「領教了。」旁人記住了你的名字。", stat = { fame = 1 } }
+fail = { text = "你慢了半步，衣袖被劃開一道口子。", stat = { hp = -2 } }
+
+[[actions]]
+id = "use_blade"
+name = "接一趟刀口上的活"
+kind = "style"
+stat = "arm"
+difficulty = "中"
+weight = 1
+when = { items = ["art_blade"] }
+keywords = ["保鑣", "刀口", "用刀"]
+success = { text = "刀一出鞘，對面的人就讓開了路。主顧爽快地付了錢。", stat = { silver = 4 } }
+fail = { text = "對方人多，你護住了主顧，自己挨了兩下。", stat = { hp = -3 } }
+
+[[actions]]
+id = "use_fist"
+name = "在街口教孩子們幾手拳腳"
+kind = "style"
+stat = "arm"
+difficulty = "易"
+weight = 1
+when = { items = ["art_fist"] }
+keywords = ["教拳", "出拳", "用拳"]
+success = { text = "孩子們學得有模有樣，爹娘端來一碗熱湯。", stat = { hp = 1, silver = 1 } }
+fail = { text = "孩子們一鬨而散，只剩你對著空地出拳。" }
+
+[[actions]]
+id = "use_dart"
+name = "暗中出手，替人解圍"
+kind = "style"
+stat = "agility"
+difficulty = "中"
+weight = 1
+when = { items = ["art_dart"] }
+keywords = ["丟石子", "暗中", "解圍"]
+success = { text = "石子破空而至，惡霸捂著手腕四下張望，始終沒找到是誰。", stat = { fame = 1 } }
+fail = { text = "石子打偏了，你只好裝作路過，快步走開。", stat = { qi = -1 } }
+
+[[actions]]
+id = "use_qing"
+name = "夜裡踏著屋脊送一封急信"
+kind = "style"
+stat = "agility"
+difficulty = "中"
+weight = 1
+when = { items = ["art_qing"] }
+keywords = ["送信", "屋頂", "屋脊"]
+success = { text = "更鼓剛過三響，信已經擺在收信人的桌上。", stat = { silver = 3 } }
+fail = { text = "瓦片滑落，驚起滿街狗吠，你狼狽地跳進巷子。", stat = { hp = -2 } }
+
+[[actions]]
+id = "use_inner"
+name = "尋一處清靜地，行一遍吐納"
+kind = "style"
+weight = 1
+when = { items = ["art_inner"] }
+keywords = ["行氣", "運功"]
+success = { text = "氣息沉入丹田，又緩緩散向四肢，像潮水退了又來。", stat = { qi = 5, hp = 1 } }
+
+# 舊劍要有人教，才會順手
+[[actions]]
+id = "sword_master_it"
+name = "請沈照水教你使這把劍"
+kind = "main"
+at = "valley"
+stat = "arm"
+difficulty = "中"
+weight = 6
+once = true
+when = { here = ["valley"], flags = ["sword_found"], items = ["old_sword"] }
+keywords = ["教我", "怎麼使", "用劍", "學劍"]
+success = { text = "沈照水只用一根藥鋤，就拆了你七劍。「別跟它較勁，讓它的重量帶著你走。」第八劍出手時，劍身映出一線水光。", item = { old_sword = -1, zhaoshui = 1 } }
+fail = { text = "劍又一次從你手裡盪開。沈照水並不著急：「它等了二十年，不差這幾天。」", stat = { qi = -1 } }
 
 # ---- 清溪鎮 ----
 

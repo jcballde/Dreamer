@@ -116,9 +116,13 @@ assert.deepEqual([...store.keys()], ["data/users/u1/settings"]);
 const budget = () => store.get("data/users/u1/settings").used;
 const at = await phone.evaluate(() => (location.hash = "", document.getElementById("genre").options[0].value));
 assert.equal(at, "jianghu");
-await phone.waitForSelector("#start:visible"); await phone.selectOption("#genre", "jianghu"); await phone.click("#start");
+await phone.waitForSelector("#start:visible"); await phone.selectOption("#genre", "jianghu");
+await phone.selectOption('#hero [data-step="origin"]', "performer"); await phone.selectOption('#hero [data-step="art"]', "qing"); await phone.fill("#hero .about", "怕水");
+assert.match(await phone.textContent("#hero"), /夜行送信/);
+if (shots) await phone.screenshot({ path: join(shots, "web-hero.png"), fullPage: true });
+await phone.click("#start");
 await phone.waitForSelector("#options button");
-assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /臨江城/); assert.match(await phone.textContent("#goal"), /主線：/);
+assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /跑江湖賣藝的.*怕水.*輕功/); assert.match(await phone.textContent("#story"), /戲班/); assert.match(await phone.textContent("#side"), /臨江城/); assert.match(await phone.textContent("#goal"), /主線：/); if (shots) { await phone.click("#toggle"); await phone.screenshot({ path: join(shots, "web-side.png") }); await phone.click("#toggle"); }
 for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
 if (shots) await phone.screenshot({ path: join(shots, "web-grow.png") });
 const spent = budget();

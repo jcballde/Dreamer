@@ -9,6 +9,7 @@ def met(when: dict, state: dict, genre) -> bool:
         and all(f in state["flags"] for f in when.get("flags", []))
         and not any(f in state["flags"] for f in when.get("no_flags", []))
         and all(i in state["items"] for i in when.get("items", []))
+        and not any(i in state["items"] for i in when.get("no_items", []))
         and all(c in state["clues"] for c in when.get("clues", []))
         and all(f in state["facts"] for f in when.get("facts", []))
         and all(state["stats"][k] >= v for k, v in when.get("min_stats", {}).items())
