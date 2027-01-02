@@ -45,7 +45,7 @@ python3 -m engine play 我的存檔
 
 `open` 的題材可以不設隱藏設定：`secrets.toml` 不填候選，就沒有線索與指認，玩家完成 `guess_from_turn` 回合後可用 `guess <存檔名> none` 隨時收尾。
 
-沒有隱藏設定的 `open` 題材可加上 `endless = true`：不設回合上限，原有章節走完後輪流使用 `[[interludes]]`，加寫的行動保留三章。舊局可在網頁版換成無上限的新版。
+沒有隱藏設定的 `open` 題材可加上 `endless = true`：不設回合上限，原有章節走完後輪流使用 `[[interludes]]`，加寫的行動保留三章。
 
 隱藏設定在開局封存。開局時整份題材包也會存進存檔，之後改題材包不影響進行中的局。
 
@@ -85,6 +85,9 @@ python3 -m engine play 我的存檔
 - 數值加上 `step` 代表成長要慢：加寫章節時單次最多增加這麼多，而且行動必須是一次性。
 - 效果：`stat`、`item`、`trust`（`"*"` 代表該行動的 NPC）、`flag`、`clue`、`fact`。數量可寫整數或骰式。
 - 條件（`when`）：`chapter_min`、`chapter_max`、`flags`、`no_flags`、`items`、`clues`、`facts`、`min_stats`、`max_stats`、`min_clues`、`guess`，以及 `here`、`not_here`（目前所在地點）。
+- 文字：`success` 的 `text` 可寫成多句的清單，每次隨機取一句。閒聊不設 `stat` 就不擲骰；`min_trust` 沒配 `ask` 時，被拒不扣信任。
+- 長期目標（可省略）：`[[goals]]` 由上而下，最後一個符合 `when` 的會顯示在畫面上，`labels` 要加 `goal`。加寫章節不能動到目標用的旗標。`[[epilogues]]` 符合條件的都會接在結局後面。
+- 改版：把 `genre.toml` 的 `version` 加 1、`news` 寫改了什麼，沒有謎底的進行中舊局就能在網頁版更新。已有的代號不要刪。
 - 地點：行動的 `at` 是做了之後人在哪裡；要限定「在當地才能做」，用 `when = { here = ["代號"] }`。NPC 可填 `home`，`each_npc` 的行動可用 `{home}` 代入。
 
 載入時會檢查引用是否存在、是否保證有 3 個選項、謎題是否有解。`python3 -m engine check <名稱>` 會再模擬 300 局，檢查線索拿不拿得到、是否太難或太簡單。

@@ -118,7 +118,7 @@ const at = await phone.evaluate(() => (location.hash = "", document.getElementBy
 assert.equal(at, "jianghu");
 await phone.waitForSelector("#start:visible"); await phone.selectOption("#genre", "jianghu"); await phone.click("#start");
 await phone.waitForSelector("#options button");
-assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /臨江城/);
+assert.doesNotMatch(await phone.textContent("#side"), /線索/); assert.match(await phone.textContent("#side"), /臨江城/); assert.match(await phone.textContent("#goal"), /主線：/);
 for (let i = 0; i < 5; i++) { await pick(phone, 0); await idle(phone); }
 if (shots) await phone.screenshot({ path: join(shots, "web-grow.png") });
 const spent = budget();

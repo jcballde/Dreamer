@@ -96,6 +96,16 @@ def check_growth(draft: dict, stats: dict):
         _need(not grows(e), "事件與物品不能直接提升能力")
 
 
+def check_story(draft: dict, genre):
+    """主線只由題材包推進：加寫的內容不能動到目標用的旗標，也不能發出題材包原有的 fact。"""
+    reserved = {f for g in genre.goals for key in ("flags", "no_flags") for f in g.get("when", {}).get(key, [])}
+    own = set(draft.get("facts", {}))
+    for e in [x for a in draft["actions"] for x in (a["success"], a.get("fail", {}))] + [
+            x.get("effects", {}) for x in draft.get("events", [])]:
+        _need(not reserved & set(e.get("flag", [])), "不能推進主線")
+        _need(set(e.get("fact", [])) <= own, "fact 只能用這份草稿自己新增的")
+
+
 def merge(content: dict, entry: dict, genre):
     """把 {"chapter": 章數, "draft": 草稿} 併入題材內容。"""
     _need(genre.open, "這個題材是完整劇本，開局後不能加寫。")

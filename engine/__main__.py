@@ -41,6 +41,8 @@ def show_options(save, genre):
         print(f"\n回合已用完，請做最後的{genre.labels['guess']}（只有一次）：{candidates}；放棄請輸入 none")
         return
     print(f"\n〔第 {s['turn'] + 1}{_of(genre)} 回合｜{genre.locations[s['location']]}〕")
+    if goal := rules.goal(s, genre):
+        print(f"{genre.labels['goal']}：{goal}")
     for i, key in enumerate(s["options"], 1):
         print(f"{i}. {genre.actions[key]['name']}{rules.tag(genre.actions[key], s, genre)}")
     print("或直接輸入你想做的事。")

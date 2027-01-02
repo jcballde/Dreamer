@@ -404,6 +404,58 @@ class OpenWorld(Base):
         self.assertIn("chat_qin", ids())
         self.assertFalse(ids() & {"town_work", "chat_mo", "go_city"})
 
+    def test_small_talk_needs_no_roll(self):
+        save, g = self.new("jianghu")
+        for text, want in {"跟老莫聊聊天氣": "chat_mo", "跟老莫說說我的見聞": "talk_mo_true", "跟大家打招呼": "improv_chat",
+                           "笑老莫的書都是編的": "talk_mo_fake", "說服掌櫃少收一點": "improv_talk"}.items():
+            self.assertEqual(turns.match(text, save.state, g)["id"], want, text)
+        trust = save.state["relations"]["mo"]
+        for _ in range(5):
+            r = turns.act(save, g, g.actions["chat_mo"])
+            self.assertEqual((r["label"], r["changes"]), ("無須判定", []))
+        self.assertEqual(save.state["relations"]["mo"], trust)
+        turns.act(save, g, g.actions["talk_mo_true"])
+        self.assertEqual(save.state["relations"]["mo"], trust + 5)
+        self.assertNotIn("talk_mo_true", {a["id"] for a in rules.available(save.state, g)})
+        save.state["relations"]["mo"] = 5
+        r = turns.act(save, g, g.actions["chat_mo"])
+        self.assertEqual((r["result"], r["changes"], save.state["relations"]["mo"]), ("refuse", [], 5))
+
+    def test_main_story_every_route(self):
+        """每一步的每條路都要能推進，走完有對應的尾聲。"""
+        g = genres.load("jianghu")
+        routes = [("look_mo", "look_smith"), ("ask_gu", "roster"), ("case", "old_bandits", "field"),
+                  ("ask_ye", "herb_path"), ("duel", "truth", "rest")]
+        for n in range(3):
+            save, _ = self.new("jianghu", name=f"m{n}")
+            goals = [rules.goal(save.state, g)]
+            for step in routes:
+                action = g.actions["sword_" + step[n % len(step)]]
+                save.state["location"] = action["at"]
+                save.state["relations"] = dict.fromkeys(g.npcs, 100)
+                self.assertIn(action, rules.available(save.state, g))
+                while rules.goal(save.state, g) == goals[-1]:
+                    save.state["stats"]["hp"] = 12
+                    save.state["location"] = action["at"]
+                    r = turns.act(save, g, action)
+                self.assertTrue(any(c.startswith("主線：") for c in r["changes"]))
+                goals.append(rules.goal(save.state, g))
+            self.assertEqual(len(set(goals)), 6)
+            self.assertFalse([a for a in rules.available(save.state, g) if a["kind"] == "main"])
+            save.state["turn"] = max(10, save.state["turn"])
+            save.state["phase"] = "play"
+            text = turns.guess(save, g, "none")["text"]
+            self.assertEqual([e["text"] in text for e in g.epilogues], [n == k for k in range(3)])
+
+    def test_written_chapters_cannot_move_main_story(self):
+        save = self.chapter_end()
+        self.assertIn("不可推進", api.expand_prompt(save, "", []))
+        action = self.DRAFT["actions"][0]
+        for extra in ({"flag": ["sword_done"]}, {"fact": ["sword_found"]}):
+            with self.assertRaises(GameError):
+                turns.expand(save, save.genre, self.DRAFT | {"actions": [
+                    action | {"success": {"text": "好"} | extra}]})
+
     def test_can_retire_without_mystery(self):
         save, g = self.new("jianghu")
         self.assertFalse(api.view(save)["has_secret"])
@@ -488,7 +540,7 @@ class OpenWorld(Base):
 
     def test_old_save_upgrades_to_endless(self):
         g = genres.load("jianghu")
-        texts = g.texts | {"genre": g.texts["genre"].replace("endless = true", "").replace("[expand]", "[expand]\nmax_chapters = 12")}
+        texts = g.texts | {"genre": g.texts["genre"].replace("endless = true", "").replace("version = 2", "").replace("[expand]", "[expand]\nmax_chapters = 12")}
         old = genres.Genre("jianghu", texts)
         save = Save.create("old", st.create(old, "甲"), secrets.draw(old, "s"), old)
         turns.start(save, old)
@@ -499,10 +551,11 @@ class OpenWorld(Base):
             turns.act(save, save.genre, save.genre.actions["rest"])
         save.write()
         save = Save.load("old")
-        self.assertTrue(api.view(save)["upgradable"])
+        self.assertIn("主線", api.view(save)["upgrade"])
         stats = dict(save.state["stats"])
         view = api.upgrade({"save": "old", "seq": save.state["seq"]})
-        self.assertEqual((view["phase"], view["turn"], view["total"], view["upgradable"]), ("play", 30, None, False))
+        self.assertEqual((view["phase"], view["turn"], view["total"], view["upgrade"]), ("play", 30, None, ""))
+        self.assertIn("舊劍", view["goal"])
         again = Save.load("old")
         self.assertIn("c2_dock", again.genre.locations)
         self.assertEqual(again.state["stats"]["arm"], stats["arm"])

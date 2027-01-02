@@ -91,6 +91,37 @@ peace = "你居中說和，黑風寨不再劫窮人，秦昭也撤了海捕文�
 healer = "葉半夏把你的名字寫進藥廬的名冊，你算是半個忘憂谷的人了。"
 champion = "你在臨江城的擂台上連勝三場，城裡人都記住了你的名字。"
 convoy = "你押的鏢一路平安，鏢局說往後有活先找你。"
+sword_mark = "舊劍的劍柄刻著「照水」二字。二十年前，江湖上有一位名叫沈照水的劍客用這把劍，出身落霞派。"
+sword_master = "沈照水是顧雲松的師兄。二十年前他下山，替官府與黑風寨居中說和，從此沒有回來。"
+sword_trace = "和談那一夜，有人從暗處放箭，和局就此破了。沈照水中箭，往忘憂谷的方向去了。"
+sword_found = "沈照水還活著，在忘憂谷種藥。當夜放箭的人叫韓厲，如今是臨江城裡受人敬重的富商。"
+sword_duel = "你擊敗韓厲，逼他說出二十年前的真相。"
+sword_truth = "韓厲在臨江城當眾認了罪，二十年前的舊案重新開了卷。"
+sword_rest = "沈照水選擇放下，把舊劍正式交給了你。"
+
+# 主線目標：由上而下，最後一個符合條件的生效
+[[goals]]
+text = "背上舊劍的布條鬆了，底下似乎刻著字。找個見多識廣的人看看，老莫或臨江城的兵器舖都行。"
+
+[[goals]]
+when = { flags = ["sword_mark"] }
+text = "沈照水出身落霞派。上落霞山，查清他是什麼人。"
+
+[[goals]]
+when = { flags = ["sword_master"] }
+text = "沈照水為何一去不回？秦昭的舊卷宗、黑風寨的老人，或黑松林裡的舊地，也許留著答案。"
+
+[[goals]]
+when = { flags = ["sword_trace"] }
+text = "沈照水帶傷去了忘憂谷。到谷裡找找看。"
+
+[[goals]]
+when = { flags = ["sword_found"] }
+text = "往事已明。去臨江城面對韓厲，或留在忘憂谷，聽聽沈照水的意思。"
+
+[[goals]]
+when = { flags = ["sword_done"] }
+text = "舊劍的往事已了。江湖還長，往後的路由你自己走。"
 
 [[chapters]]
 title = "初入江湖"
@@ -246,33 +277,397 @@ keywords = ["幫忙", "幫助", "救人", "行善"]
 success = { text = "事情不大，對方卻千恩萬謝。", stat = { fame = 1 } }
 fail = { text = "你越幫越忙，對方苦笑著說不必了。", stat = { qi = -1 } }
 
+# 閒聊、問候不擲骰，交情也不變；說到對方在意的事才會增減，每件事只算一次
+
 [[actions]]
 id = "gossip"
 name = "跟旁人打聽近來的江湖事"
 kind = "rumor"
-stat = "speech"
-difficulty = "易"
 weight = 1
 keywords = ["打聽", "消息", "傳聞"]
-success = { text = "你聽了一耳朵的恩怨，順手替人跑了趟腿。", stat = { silver = 1 } }
-fail = { text = "人家看你面生，話說一半就走了。" }
+success = { text = ["有人說落霞山的掌門看人，先看他怎麼待窮苦人；也有人說那不過是傳聞。", "趕車的壓低聲音：黑松林近來不太平，走夜路的商隊又少了一支。", "賣茶的說，臨江城衙門口的懸賞又貼滿了一面牆，秦捕頭的眉頭沒有鬆過。", "一個採藥人提起忘憂谷，說葉大夫心軟，嘴上卻從來不饒人。", "幾個老人說起二十年前官府與山寨差點談成的那場和，說到一半，都不往下講了。"] }
+
+[[actions]]
+id = "improv_chat"
+name = "即興：隨口閒話"
+kind = "improv"
+free = true
+weight = 1
+keywords = ["聊", "閒話", "打招呼", "問候", "寒暄", "自言自語"]
+success = { text = ["你隨口說了幾句，旁人應了一聲，各自忙各自的去。", "幾句閒話散在風裡，沒有人放在心上，倒也自在。"] }
 
 # ---- 人情 ----
 
 [[actions]]
 id = "chat"
-name = "與{npc}把酒閒談"
+name = "與{npc}閒談"
 kind = "social"
 at = "{home}"
-stat = "speech"
-difficulty = "易"
 weight = 1
 when = { here = ["{home}"] }
 each_npc = true
-ask = 5
-keywords = ["聊天", "閒談", "喝酒", "請教", "示好"]
-success = { text = "{npc}的話多了起來，眼神也和緩了。", trust = { "*" = 8 } }
-fail = { text = "話不投機，{npc}客氣地結束了話頭。", trust = { "*" = -2 } }
+min_trust = 15
+keywords = ["聊", "聊天", "閒談", "喝酒", "問候", "寒暄", "打招呼", "說說話"]
+success = { text = ["你和{npc}說了幾句閒話，天色不知不覺暗了些。", "{npc}有一搭沒一搭地應著，話不多，倒也不算冷淡。"] }
+
+[[actions]]
+id = "chat_mo"
+name = "與老莫閒談"
+kind = "social"
+at = "town"
+weight = 1
+when = { here = ["town"] }
+npc = "mo"
+min_trust = 15
+keywords = ["聊", "聊天", "閒談", "喝酒", "問候", "寒暄", "打招呼", "說說話"]
+success = { text = ["老莫替你添了茶，說這年頭肯說真事的人少，肯聽的更少。", "老莫抱怨新來的客人老嫌他的書是編的，越說越氣，茶都涼了。", "老莫瞄了一眼你背上的劍，想說什麼，又低頭去擦他的醒木。"] }
+
+[[actions]]
+id = "chat_gu"
+name = "與顧雲松閒談"
+kind = "social"
+at = "mount"
+weight = 1
+when = { here = ["mount"] }
+npc = "gu"
+min_trust = 15
+keywords = ["聊", "聊天", "閒談", "喝酒", "問候", "寒暄", "打招呼", "說說話"]
+success = { text = ["顧雲松問起山下收成如何，那幾戶沒了田的人家可還過得去。", "有弟子吹噓自己勝了幾場，顧雲松沒有作聲，只把那人的劍收走三日。", "顧雲松陪你看了一會兒雲，兩人都沒說幾句話。"] }
+
+[[actions]]
+id = "chat_qin"
+name = "與秦昭閒談"
+kind = "social"
+at = "city"
+weight = 1
+when = { here = ["city"] }
+npc = "qin"
+min_trust = 15
+keywords = ["聊", "聊天", "閒談", "喝酒", "問候", "寒暄", "打招呼", "說說話"]
+success = { text = ["秦昭揉著眉心說，抓人容易，抓對人難。", "有商人送來一盒點心，秦昭連盒帶人一起請了出去。", "秦昭喝著冷掉的茶，問你路上可還太平，問完又低頭看卷宗。"] }
+
+[[actions]]
+id = "chat_tu"
+name = "與屠九娘閒談"
+kind = "social"
+at = "fort"
+weight = 1
+when = { here = ["fort"] }
+npc = "tu"
+min_trust = 15
+keywords = ["聊", "聊天", "閒談", "喝酒", "問候", "寒暄", "打招呼", "說說話"]
+success = { text = ["屠九娘一邊擦刀一邊念叨，哪個弟兄的娘病了，哪個的孩子剛會走路。", "山下傳來官府的鑼聲，屠九娘啐了一口，臉色沉了半天。", "屠九娘丟給你一碗酒，問你山下的米又漲了沒有。"] }
+
+[[actions]]
+id = "chat_ye"
+name = "與葉半夏閒談"
+kind = "social"
+at = "valley"
+weight = 1
+when = { here = ["valley"] }
+npc = "ye"
+min_trust = 15
+keywords = ["聊", "聊天", "閒談", "喝酒", "問候", "寒暄", "打招呼", "說說話"]
+success = { text = ["葉半夏分著藥材，說谷裡有個病人總不肯按時喝藥。", "有人嫌診金貴，葉半夏沒有回嘴，只把門板關上了。", "葉半夏指給你看哪株是藥、哪株是毒，兩株長得幾乎一樣。"] }
+
+[[actions]]
+id = "talk_mo_true"
+name = "把自己的親身見聞說給老莫聽"
+kind = "social"
+npc = "mo"
+at = "town"
+free = true
+once = true
+min_trust = 15
+when = { here = ["town"] }
+keywords = ["見聞", "經歷", "親眼", "遇過"]
+success = { text = "老莫聽得忘了喝茶，末了輕輕拍了一下醒木：「這一段，我不改一個字。」", trust = { "*" = 5 } }
+
+[[actions]]
+id = "talk_mo_fake"
+name = "笑老莫的書都是編的"
+kind = "social"
+npc = "mo"
+at = "town"
+free = true
+once = true
+min_trust = 15
+when = { here = ["town"] }
+keywords = ["編的", "假的", "胡說", "騙人"]
+success = { text = "老莫臉上的笑收了起來，把醒木往懷裡一揣：「那您請別處聽去。」", trust = { "*" = -5 } }
+
+[[actions]]
+id = "talk_gu_weak"
+name = "與顧雲松談起山下的窮苦人家"
+kind = "social"
+npc = "gu"
+at = "mount"
+free = true
+once = true
+min_trust = 15
+when = { here = ["mount"] }
+keywords = ["弱小", "弱者", "窮人", "窮苦", "百姓"]
+success = { text = "顧雲松轉過頭，第一次認真地打量你：「你記得他們的名字？」他替你倒了一杯茶。", trust = { "*" = 5 } }
+
+[[actions]]
+id = "talk_gu_boast"
+name = "向顧雲松誇耀自己的武功與名聲"
+kind = "social"
+npc = "gu"
+at = "mount"
+free = true
+once = true
+min_trust = 15
+when = { here = ["mount"] }
+keywords = ["天下無敵", "厲害", "名聲", "揚名", "打贏"]
+success = { text = "顧雲松聽完，只說了一句「是嗎」，便起身去掃階前的落葉。", trust = { "*" = -5 } }
+
+[[actions]]
+id = "talk_qin_just"
+name = "與秦昭談起辦案怕冤枉好人"
+kind = "social"
+npc = "qin"
+at = "city"
+free = true
+once = true
+min_trust = 15
+when = { here = ["city"] }
+keywords = ["冤枉", "冤案", "公道", "清白", "王法"]
+success = { text = "秦昭放下筆，沉默了一會兒：「我辦錯過一件。」他沒有說是哪一件，卻讓人給你搬了張椅子。", trust = { "*" = 5 } }
+
+[[actions]]
+id = "talk_qin_bribe"
+name = "暗示給秦昭一點好處"
+kind = "social"
+npc = "qin"
+at = "city"
+free = true
+once = true
+min_trust = 15
+when = { here = ["city"] }
+keywords = ["好處", "通融", "賄賂", "孝敬"]
+success = { text = "秦昭把卷宗闔上，聲音不高：「這句話我當沒聽見。沒有下一次。」", trust = { "*" = -5 } }
+
+[[actions]]
+id = "talk_tu_kin"
+name = "與屠九娘談起寨裡弟兄的家小"
+kind = "social"
+npc = "tu"
+at = "fort"
+free = true
+once = true
+min_trust = 15
+when = { here = ["fort"] }
+keywords = ["弟兄", "家小", "孩子", "家人"]
+success = { text = "屠九娘的嗓門低了下來，說起幾個孩子的乳名，一個也沒記錯。", trust = { "*" = 5 } }
+
+[[actions]]
+id = "talk_tu_gov"
+name = "在屠九娘面前誇官府"
+kind = "social"
+npc = "tu"
+at = "fort"
+free = true
+once = true
+min_trust = 15
+when = { here = ["fort"] }
+keywords = ["官府", "朝廷", "官兵"]
+success = { text = "屠九娘把酒碗倒扣在桌上，滿廳的笑聲一下子停了。", trust = { "*" = -5 } }
+
+[[actions]]
+id = "talk_ye_sick"
+name = "與葉半夏談起谷裡的病人"
+kind = "social"
+npc = "ye"
+at = "valley"
+free = true
+once = true
+min_trust = 15
+when = { here = ["valley"] }
+keywords = ["病人", "病患", "傷患", "救人"]
+success = { text = "葉半夏的語氣軟了下來，把每個人的病情細細說了一遍，連誰怕苦都記得。", trust = { "*" = 5 } }
+
+[[actions]]
+id = "talk_ye_price"
+name = "跟葉半夏計較診金"
+kind = "social"
+npc = "ye"
+at = "valley"
+free = true
+once = true
+min_trust = 15
+when = { here = ["valley"] }
+keywords = ["診金", "便宜", "殺價", "太貴"]
+success = { text = "葉半夏把藥包放回櫃裡：「嫌貴，便等它自己好。」", trust = { "*" = -5 } }
+
+# ---- 主線：舊劍。每一步至少兩條路，不理會也無妨 ----
+
+[[actions]]
+id = "sword_look_mo"
+name = "請老莫看看你背上的舊劍"
+kind = "main"
+at = "town"
+weight = 6
+once = true
+when = { here = ["town"], no_flags = ["sword_mark"] }
+keywords = ["舊劍", "劍柄", "這把劍", "背上的劍", "來歷"]
+success = { text = "你解下劍柄上褪色的布條。老莫湊近一看，手裡的茶碗晃了一下：「這兩個字，我二十年沒見過了。」", flag = ["sword_mark"], fact = ["sword_mark"] }
+
+[[actions]]
+id = "sword_look_smith"
+name = "請兵器舖的老師傅看看舊劍"
+kind = "main"
+at = "city"
+weight = 6
+once = true
+when = { here = ["city"], no_flags = ["sword_mark"] }
+keywords = ["舊劍", "劍柄", "這把劍", "背上的劍", "師傅", "來歷"]
+success = { text = "老師傅用拇指抹去劍柄上的鏽，露出兩個字。他愣了半晌，把劍雙手遞還給你：「這劍，你從哪裡得來的？」", flag = ["sword_mark"], fact = ["sword_mark"] }
+
+[[actions]]
+id = "sword_ask_gu"
+name = "向顧雲松問起沈照水"
+kind = "main"
+npc = "gu"
+ask = 10
+at = "mount"
+stat = "speech"
+difficulty = "中"
+weight = 6
+once = true
+when = { here = ["mount"], flags = ["sword_mark"], no_flags = ["sword_master"] }
+keywords = ["沈照水", "照水", "舊劍", "劍柄", "這把劍", "背上的劍"]
+success = { text = "顧雲松接過劍，許久沒有說話。山風吹過，他才低聲道：「他是我師兄。」", flag = ["sword_master"], fact = ["sword_master"], trust = { "*" = 5 } }
+fail = { text = "顧雲松看了一眼劍，轉過身去：「不是每件事，都該讓外人知道。」" }
+
+[[actions]]
+id = "sword_roster"
+name = "潛入落霞派藏經閣翻查舊名冊"
+kind = "main"
+at = "mount"
+stat = "agility"
+difficulty = "中"
+weight = 6
+once = true
+when = { here = ["mount"], flags = ["sword_mark"], no_flags = ["sword_master"] }
+keywords = ["藏經閣", "名冊", "潛入"]
+success = { text = "你避開巡夜的弟子，在一本積灰的名冊裡找到被墨線劃去的名字，旁邊有人用小字補了一行。", flag = ["sword_master"], fact = ["sword_master"] }
+fail = { text = "木梯吱呀一響，你只得翻窗而出，摔進了花圃。", stat = { hp = -2 } }
+
+[[actions]]
+id = "sword_case"
+name = "請秦昭調出二十年前的舊卷宗"
+kind = "main"
+npc = "qin"
+ask = 15
+at = "city"
+stat = "speech"
+difficulty = "中"
+weight = 6
+once = true
+when = { here = ["city"], flags = ["sword_master"], no_flags = ["sword_trace"] }
+keywords = ["卷宗", "舊案", "沈照水"]
+success = { text = "秦昭從最底層的櫃子抽出一卷，吹去灰塵：「這案子，當年是誰讓結的，我也想知道。」", flag = ["sword_trace"], fact = ["sword_trace"] }
+fail = { text = "秦昭搖頭：「沒有由頭，我不能開櫃。」" }
+
+[[actions]]
+id = "sword_old_bandits"
+name = "向屠九娘打聽當年的和談"
+kind = "main"
+npc = "tu"
+ask = 15
+at = "fort"
+stat = "speech"
+difficulty = "中"
+weight = 6
+once = true
+when = { here = ["fort"], flags = ["sword_master"], no_flags = ["sword_trace"] }
+keywords = ["和談", "當年", "沈照水"]
+success = { text = "屠九娘盯著你的劍看了很久：「那晚我十五歲，躲在松樹後頭。是他把我推開的。」", flag = ["sword_trace"], fact = ["sword_trace"], trust = { "*" = 5 } }
+fail = { text = "屠九娘沉下臉：「老寨主的事，輪不到你來問。」" }
+
+[[actions]]
+id = "sword_field"
+name = "在松林深處尋找當年和談的地方"
+kind = "main"
+at = "woods"
+stat = "wit"
+difficulty = "難"
+weight = 6
+once = true
+when = { here = ["woods"], flags = ["sword_master"], no_flags = ["sword_trace"] }
+keywords = ["和談", "松林深處", "舊戰場"]
+success = { text = "你在一棵老松上摸到幾枚鏽死的箭頭。樹後有一行刻痕，斷斷續續指向谷地的方向。", flag = ["sword_trace"], fact = ["sword_trace"] }
+fail = { text = "天黑得太快，你在同一片林子裡繞了三圈。", stat = { qi = -2 } }
+
+[[actions]]
+id = "sword_ask_ye"
+name = "請葉半夏幫你找一位受過箭傷的人"
+kind = "main"
+npc = "ye"
+ask = 10
+at = "valley"
+stat = "speech"
+difficulty = "中"
+weight = 6
+once = true
+when = { here = ["valley"], flags = ["sword_trace"], no_flags = ["sword_found"] }
+keywords = ["箭傷", "沈照水", "找人"]
+success = { text = "葉半夏看著那把劍，放下手裡的藥秤：「跟我來。他今天，應該肯見人。」", flag = ["sword_found"], fact = ["sword_found"] }
+fail = { text = "葉半夏淡淡地說：「谷裡的人，都有不想被找到的理由。」" }
+
+[[actions]]
+id = "sword_herb_path"
+name = "循著谷裡的藥圃自己去找"
+kind = "main"
+at = "valley"
+stat = "wit"
+difficulty = "中"
+weight = 6
+once = true
+when = { here = ["valley"], flags = ["sword_trace"], no_flags = ["sword_found"] }
+keywords = ["藥圃", "循著", "自己找"]
+success = { text = "最深處的藥圃收拾得整整齊齊，鋤痕的起落像一套劍法。一個獨臂老人背對著你：「那把劍，還重嗎？」", flag = ["sword_found"], fact = ["sword_found"] }
+fail = { text = "霧氣漫上來，你分不清來路，只好退回谷口。", stat = { qi = -1 } }
+
+[[actions]]
+id = "sword_duel"
+name = "到臨江城向韓厲討一個公道"
+kind = "main"
+at = "city"
+stat = "arm"
+difficulty = "難"
+weight = 6
+once = true
+when = { here = ["city"], flags = ["sword_found"], no_flags = ["sword_done"] }
+keywords = ["韓厲", "公道", "報仇"]
+success = { text = "韓厲的鐵弓斷成兩截。你的劍停在他喉前一寸，他終於跪下，把當年的事一字一句說了出來。", flag = ["sword_done", "sword_duel"], fact = ["sword_duel"], stat = { fame = 4, arm = 1 } }
+fail = { text = "韓厲的箭比傳聞更快，你拔下肩上的箭桿，退進了巷子。", stat = { hp = -4 } }
+
+[[actions]]
+id = "sword_truth"
+name = "勸韓厲當眾說出當年的真相"
+kind = "main"
+at = "city"
+stat = "speech"
+difficulty = "難"
+weight = 6
+once = true
+when = { here = ["city"], flags = ["sword_found"], no_flags = ["sword_done"] }
+keywords = ["韓厲", "真相", "認罪"]
+success = { text = "滿街的人都靜了下來。韓厲摘下冠帽，聲音沙啞：「那一箭，是我放的。」", flag = ["sword_done", "sword_truth"], fact = ["sword_truth"], stat = { fame = 4, speech = 1 } }
+fail = { text = "韓厲大笑：「二十年前的事，誰還記得？送客。」", stat = { fame = -1 } }
+
+[[actions]]
+id = "sword_rest"
+name = "陪沈照水喝一壺茶，讓往事留在谷裡"
+kind = "main"
+at = "valley"
+weight = 6
+once = true
+when = { here = ["valley"], flags = ["sword_found"], no_flags = ["sword_done"] }
+keywords = ["放下", "往事", "喝茶", "還劍"]
+success = { text = "你把劍放在他膝上。他摸了很久，又推回給你：「我守過它，現在換你了。」茶涼了，誰也沒有提起那個名字。", flag = ["sword_done", "sword_rest"], fact = ["sword_rest"], stat = { wit = 1, qi = 5 }, trust = { ye = 8, gu = 8 } }
 
 # ---- 清溪鎮 ----
 
@@ -779,7 +1174,7 @@ fail = { text = "腳下一滑，驚動了旁人。", stat = { hp = -1 } }
 
 [[actions]]
 id = "improv_talk"
-name = "即興：言語周旋"
+name = "即興：說服、欺騙或威嚇"
 kind = "improv"
 stat = "speech"
 difficulty = "中"
@@ -893,3 +1288,17 @@ when = { min_stats = { fame = 4 } }
 [[endings]]
 title = "浪跡天涯"
 text = "你喝完最後一碗茶，背起舊劍。江湖還很大，這一段路，就先走到這裡。"
+
+# ---- 尾聲：接在結局後面，符合的都會出現 ----
+
+[[epilogues]]
+when = { flags = ["sword_duel"] }
+text = "韓厲的鐵弓掛在臨江城衙門的牆上。有人問起那把舊劍，知道的人只說：它討過一次公道。"
+
+[[epilogues]]
+when = { flags = ["sword_truth"] }
+text = "黑松林裡立了一塊碑，碑上刻著當年那場沒有談成的和。每年都有官差與綠林的人，在同一天來上香。"
+
+[[epilogues]]
+when = { flags = ["sword_rest"] }
+text = "忘憂谷的藥圃年年都有新苗。偶爾有人看見，你與一個獨臂老人坐在田埂上，誰也不說話。"

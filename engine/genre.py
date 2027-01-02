@@ -52,6 +52,7 @@ class Genre:
             self.locations, self.facts = content["locations"], content.get("facts", {})
             self.chapters, self.endings = content["chapters"], content["endings"]
             self.events = content.get("events", [])
+            self.goals, self.epilogues = content.get("goals", []), content.get("epilogues", [])
             self.clues, self.candidates = data["secrets"].get("clues", {}), data["secrets"].get("candidates", [])
             self.actions, self._ids = {}, {a["id"] for a in content["actions"]}
             for action in content["actions"]:
@@ -64,10 +65,10 @@ class Genre:
             raise GameError(f"題材包「{self.id}」欄位缺漏或型別錯誤：{e}") from None
 
     def _expand(self, action):
-        """each_npc 替每位 NPC 各產生一個；each_location 替每個還沒有專屬行動的地點各產生一個。"""
+        """each_npc 替每位 NPC、each_location 替每個地點各產生一個；已有同代號的專屬行動就略過。"""
         if action.get("each_npc"):
             return [_fill(action, {"npc": n["name"], "home": n["home"]}) | {"id": f"{action['id']}_{k}", "npc": k}
-                    for k, n in self.npcs.items()]
+                    for k, n in self.npcs.items() if f"{action['id']}_{k}" not in self._ids]
         if action.get("each_location"):
             return [_fill(action, {"place": n, "place_id": k}) | {"id": f"{action['id']}_{k}"}
                     for k, n in self.locations.items() if f"{action['id']}_{k}" not in self._ids]
@@ -90,6 +91,11 @@ class Genre:
     def endless(self) -> bool:
         """沒有回合上限，由玩家自己決定何時收尾。"""
         return bool(self.meta.get("endless"))
+
+    @property
+    def version(self) -> int:
+        """題材包的版本；改版後，進行中的局可以選擇更新。"""
+        return self.meta.get("version", 1)
 
     def chapter(self, number: int) -> dict:
         """第 number 章的標題、開場與效果；超過原有章數時，輪流使用過場。"""
@@ -183,7 +189,9 @@ class Genre:
                 self._refs(where, [a["stat"]], self.stats, "數值")
                 self._refs(where, [a["difficulty"]], self.checks["difficulty"], "難度")
             for result in ("success", "fail") if "stat" in a else ("success",):
-                self._need("text" in a[result], f"{where} 的 {result} 缺少 text")
+                text = a[result].get("text")
+                self._need(text and all(isinstance(t, str) for t in ([text] if isinstance(text, str) else text)),
+                           f"{where} 的 {result} 缺少 text")
                 self._effects(where, a[result], a.get("npc"))
         always = [a for a in self.actions.values() if not (
             a.get("free") or a.get("once") or a.get("when") or a.get("cost"))]
@@ -201,6 +209,11 @@ class Genre:
             self._effects("事件", e.get("effects", {}))
         for e in self.endings:
             self._when(f"結局 {e['title']}", e.get("when", {}))
+        for what, rows in (("目標", self.goals), ("尾聲", self.epilogues)):
+            for e in rows:
+                self._need(isinstance(e["text"], str), f"{what}缺少 text")
+                self._when(what, e.get("when", {}))
+        self._need(not self.goals or "goal" in self.labels, "有 goals 時，labels 要有 goal")
         self._need(not self.endings[-1].get("when"), "最後一個結局不可設條件，作為保底")
 
         if self.open and not self.candidates:

@@ -95,6 +95,7 @@ def act(save, genre, action: dict, text: str = "") -> dict:
     known = set(state["clues"]) | set(state["facts"])
     number = st.chapter(state, genre)
     state["location"] = action.get("at", state["location"])
+    goal = rules.goal(state, genre)
     result = rules.resolve(action, state, genre, rng, save.sealed)
     result["action"], event = action["name"], None
 
@@ -105,6 +106,9 @@ def act(save, genre, action: dict, text: str = "") -> dict:
                  "changes": st.apply(state, genre, found.get("effects", {}), rng, save.sealed)}
     result["event"] = event
     result["upkeep"] = st.apply(state, genre, genre.meta.get("upkeep", {}), rng, save.sealed)
+
+    if (now := rules.goal(state, genre)) != goal and now:
+        result["changes"].append(f"{genre.labels['goal']}：{now}")
 
     state["turn"] += 1
     state["last"] = action["id"]
@@ -182,6 +186,7 @@ def expand(save, genre, text: str | dict):
     draft = expansion.parse(text) if isinstance(text, str) else text
     grown = genres.Genre(genre.id, genre.texts, genre.added + [{"chapter": number, "draft": draft}])
     expansion.check_growth(draft, grown.stats)
+    expansion.check_story(draft, genre)
     for k, n in grown.npcs.items():
         state["relations"].setdefault(k, n["trust"])
     _rehearse(state, grown, save.sealed, draft)
@@ -198,11 +203,12 @@ def expand(save, genre, text: str | dict):
 
 
 def upgradable(save) -> bool:
-    """進行中的局能不能換成沒有回合上限的新版題材包。有隱藏答案的局一律不能換。"""
+    """進行中的局能不能換成較新版的題材包。有隱藏答案的局一律不能換。"""
     g = save.genre
-    if g.endless or g.has_secret or save.state["phase"] == "over" or g.id not in genres.names():
+    if g.has_secret or save.state["phase"] == "over" or g.id not in genres.names():
         return False
-    return genres.load(g.id).endless
+    new = genres.load(g.id)
+    return not new.has_secret and new.version > g.version
 
 
 def upgrade(save):
@@ -211,13 +217,19 @@ def upgrade(save):
         raise GameError("這一局不能更新。")
     genre = genres.Genre(save.genre.id, genres.load(save.genre.id).texts, save.genre.added)
     state = save.state
+    if not (set(state["items"]) <= set(genre.items) and set(state["stats"]) <= set(genre.stats)
+            and state["location"] in genre.locations):
+        raise GameError("新版劇本缺少這一局用到的內容，不能更新。")
     for k, n in genre.npcs.items():
         state["relations"].setdefault(k, n["trust"])
+    for k, d in genre.stats.items():
+        state["stats"].setdefault(k, d["initial"])
     rng = _rng(save)
-    if state["phase"] == "guess":
+    if state["phase"] == "guess" and genre.endless:
         state["phase"] = "play"
         _enter_chapter(save, genre, rng)
-    _pick_options(save, genre, rng)
+    if state["phase"] == "play":
+        _pick_options(save, genre, rng)
     save.replace_script(genre)
 
 
@@ -242,6 +254,9 @@ def guess(save, genre, name: str) -> dict:
     ending = next(e for e in genre.endings if rules.met(e.get("when", {}), state, genre))
     state["phase"], state["options"] = "over", []
     state["ending"] = f"{ending['title']}：{ending['text']}"
+    for e in genre.epilogues:
+        if rules.met(e.get("when", {}), state, genre):
+            state["ending"] += f"\n\n{e['text']}"
     if genre.has_secret:
         state["ending"] += f"\n\n真相：{save.sealed['truth']}"
     save.log.append({"type": "end", "chapter": st.chapter(state, genre), "guess": state["guess"],

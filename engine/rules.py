@@ -20,6 +20,11 @@ def met(when: dict, state: dict, genre) -> bool:
     )
 
 
+def goal(state: dict, genre) -> str:
+    """目前的長期目標：由上而下，最後一個符合條件的；沒有就是空字串。"""
+    return next((g["text"] for g in reversed(genre.goals) if met(g.get("when", {}), state, genre)), "")
+
+
 def available(state: dict, genre) -> list[dict]:
     """目前能做的所有行動，包含只供自由輸入使用的（free = true）。"""
     return [
@@ -47,7 +52,8 @@ def resolve(action: dict, state: dict, genre, rng, sealed: dict) -> dict:
     npc = action.get("npc")
     if npc and relations.refuses(genre.checks["refusal"], state["relations"][npc], action, rng):
         refusal = genre.checks["refusal"]
-        changes = st.apply(state, genre, refusal.get("effects", {}), rng, sealed, npc)
+        # 只是搭話而吃了閉門羹，不會讓關係更糟；有所求才會
+        changes = st.apply(state, genre, refusal.get("effects", {}) if "ask" in action else {}, rng, sealed, npc)
         return {"result": "refuse", "label": "遭到拒絕", "detail": "", "changes": changes,
                 "text": genre.npcs[npc]["refuse"]}
 
@@ -62,7 +68,8 @@ def resolve(action: dict, state: dict, genre, rng, sealed: dict) -> dict:
     effects = action[result]
     changes += st.apply(state, genre, effects, rng, sealed, npc)
     changes += st.apply(state, genre, extra.get("effects", {}), rng, sealed, npc)
+    text = effects["text"] if isinstance(effects["text"], str) else rng.choice(effects["text"])
     if action.get("once") and result == "success":
         state["done"].append(action["id"])
     return {"result": result, "label": label, "detail": detail, "changes": changes,
-            "text": effects["text"] + extra.get("text", "")}
+            "text": text + extra.get("text", "")}
