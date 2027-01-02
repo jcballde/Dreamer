@@ -429,6 +429,8 @@ class OpenWorld(Base):
     def test_origin_is_judged_by_type_of_person(self):
         """選項不點名任何人物；新人物依類型套用看法，個人的 views 優先。"""
         g = genres.load("jianghu")
+        # 只約束現行題材包；舊存檔附的舊版劇本仍有這種寫法，讀檔時不可擋
+        self.assertFalse([o["id"] for c in g.creation for o in c["options"] if "trust" in o.get("effects", {})])
         for o in [o for c in api.creation(g) for o in c["options"]]:
             self.assertFalse([n["name"] for n in g.npcs.values() if n["name"] in o["desc"]])
         api.new({"genre": "jianghu", "save": "h", "picks": {"origin": "orphan"}})

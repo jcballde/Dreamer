@@ -221,7 +221,6 @@ class Genre:
             for o in options:
                 self._need(isinstance(o["name"], str) and isinstance(o["desc"], str), f"創角選項 {o['id']} 欄位不完整")
                 self._effects(f"創角選項 {o['id']}", o.get("effects", {}))
-                self._need("trust" not in o.get("effects", {}), f"創角選項 {o['id']} 不能指名影響某人，請改用 attitudes")
                 self._refs(f"創角選項 {o['id']}", o.get("attitudes", {}), self.meta.get("npc_tags", []), "人物類型")
                 self._need(all(type(v) is int for v in o.get("attitudes", {}).values()), f"創角選項 {o['id']} 的 attitudes 必須是整數")
                 self._need(not o.get("attitudes") or o.get("regard"), f"創角選項 {o['id']} 有 attitudes 就要寫 regard")
